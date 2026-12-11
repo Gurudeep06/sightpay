@@ -5,7 +5,7 @@
  * - Uses network-first with cache: "no-store" so mobile phones immediately get every update.
  */
 
-const CACHE_NAME = "sightpay-shell-v7";
+const CACHE_NAME = "sightpay-shell-v8";
 const STATIC_ASSETS = [
   "/",
   "/manifest.json",

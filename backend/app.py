@@ -19,12 +19,14 @@ from backend.services.intent_service import IntentParser
 from backend.services.transfer_service import TransferService
 from backend.services.bill_service import BillService
 from backend.services.alert_service import AlertService
+from backend.services.biometric_service import BiometricService
 from backend.routes.auth_routes import auth_bp
 from backend.routes.account_routes import account_bp
 from backend.routes.intent_routes import intent_bp
 from backend.routes.transfer_routes import transfer_bp
 from backend.routes.bill_routes import bill_bp
 from backend.routes.alert_routes import alert_bp
+from backend.routes.biometric_routes import biometric_bp
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 FRONTEND_DIR = BASE_DIR / "frontend"
@@ -69,6 +71,7 @@ def create_app(test_config: dict | None = None, db_manager=None) -> Flask:
         confirmation_timeout_seconds=app.config["CONFIRMATION_TIMEOUT_SECONDS"],
     )
     alert_service = AlertService(repo=repo)
+    biometric_service = BiometricService(repo=repo)
 
     app.extensions["db"] = db
     app.extensions["repo"] = repo
@@ -77,6 +80,7 @@ def create_app(test_config: dict | None = None, db_manager=None) -> Flask:
     app.extensions["transfer_service"] = transfer_service
     app.extensions["bill_service"] = bill_service
     app.extensions["alert_service"] = alert_service
+    app.extensions["biometric_service"] = biometric_service
 
     # Register API blueprints
     app.register_blueprint(auth_bp)
@@ -85,6 +89,7 @@ def create_app(test_config: dict | None = None, db_manager=None) -> Flask:
     app.register_blueprint(transfer_bp)
     app.register_blueprint(bill_bp)
     app.register_blueprint(alert_bp)
+    app.register_blueprint(biometric_bp)
 
     @app.after_request
     def apply_security_headers(response):

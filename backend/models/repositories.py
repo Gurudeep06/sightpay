@@ -58,18 +58,26 @@ class BankingRepository:
             return cur.fetchone()
 
     def list_demo_users(self) -> list[dict]:
-        """Return public demo user metadata (strictly excluding pin_hash)."""
+        """Return public demo user metadata (strictly excluding pin_hash) plus biometric enrollment flag."""
         with self.db.cursor(commit=False) as cur:
             cur.execute(
                 """
-                SELECT id, username, full_name, upi_id, preferred_language,
-                       trusted_contact_name, is_demo
-                FROM users
-                WHERE is_demo = 1
-                ORDER BY id ASC
+                SELECT u.id, u.username, u.full_name, u.upi_id, u.preferred_language,
+                       u.trusted_contact_name, u.is_demo,
+                       (
+                           SELECT COUNT(*)
+                           FROM biometric_credentials bc
+                           WHERE bc.user_id = u.id AND bc.enabled = 1
+                       ) AS biometric_count
+                FROM users u
+                WHERE u.is_demo = 1
+                ORDER BY u.id ASC
                 """
             )
-            return cur.fetchall()
+            rows = cur.fetchall()
+            for r in rows:
+                r["biometric_enabled"] = int(r.pop("biometric_count", 0) or 0) > 0
+            return rows
 
     def update_user_pin_hash(self, user_id: int, pin_hash: str) -> None:
         """Update user's bcrypt PIN hash and clear any prior lockout counters."""
@@ -318,6 +326,80 @@ class BankingRepository:
                 (user_id, safe_limit),
             )
             return cur.fetchall()
+
+    # --- Biometric Credentials (WebAuthn public metadata only, NEVER fingerprint images) ---
+
+    def get_enabled_biometric_credentials(self, user_id: int) -> list[dict]:
+        with self.db.cursor(commit=False) as cur:
+            cur.execute(
+                """
+                SELECT id, user_id, credential_id, device_label, enabled, created_at, last_used_at
+                FROM biometric_credentials
+                WHERE user_id = %s AND enabled = 1
+                ORDER BY created_at DESC
+                """,
+                (user_id,),
+            )
+            return cur.fetchall()
+
+    def find_biometric_credential(self, user_id: int, credential_id: str) -> dict | None:
+        with self.db.cursor(commit=False) as cur:
+            cur.execute(
+                """
+                SELECT id, user_id, credential_id, public_key_b64, device_label, enabled
+                FROM biometric_credentials
+                WHERE user_id = %s AND credential_id = %s AND enabled = 1
+                LIMIT 1
+                """,
+                (user_id, credential_id),
+            )
+            return cur.fetchone()
+
+    def upsert_biometric_credential(
+        self,
+        user_id: int,
+        credential_id: str,
+        public_key_b64: str | None = None,
+        device_label: str = "Device Biometric Authenticator",
+    ) -> None:
+        with self.db.cursor(commit=True) as cur:
+            cur.execute(
+                "SELECT id FROM biometric_credentials WHERE credential_id = %s",
+                (credential_id,),
+            )
+            existing = cur.fetchone()
+            if existing:
+                cur.execute(
+                    """
+                    UPDATE biometric_credentials
+                    SET user_id = %s, public_key_b64 = %s, device_label = %s, enabled = 1
+                    WHERE id = %s
+                    """,
+                    (user_id, public_key_b64, device_label[:120], existing["id"]),
+                )
+            else:
+                cur.execute(
+                    """
+                    INSERT INTO biometric_credentials (
+                        user_id, credential_id, public_key_b64, device_label, enabled
+                    ) VALUES (%s, %s, %s, %s, 1)
+                    """,
+                    (user_id, credential_id, public_key_b64, device_label[:120]),
+                )
+
+    def touch_biometric_credential(self, credential_row_id: int) -> None:
+        with self.db.cursor(commit=True) as cur:
+            cur.execute(
+                "UPDATE biometric_credentials SET last_used_at = NOW() WHERE id = %s",
+                (credential_row_id,),
+            )
+
+    def disable_biometric_credentials(self, user_id: int) -> None:
+        with self.db.cursor(commit=True) as cur:
+            cur.execute(
+                "UPDATE biometric_credentials SET enabled = 0 WHERE user_id = %s",
+                (user_id,),
+            )
 
     # --- Demo Reset ---
 

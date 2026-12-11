@@ -356,6 +356,160 @@ body {
   transform: scale(0.99);
 }
 
+/* Primary Fingerprint / Platform Biometric Sign-In Card */
+.biometric-card {
+  padding: 0.9rem 1rem;
+  border-radius: 18px;
+  background: var(--bg-surface);
+  border: 1.5px solid rgba(56, 189, 248, 0.4);
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.biometric-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.biometric-title {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.bio-badge {
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.16);
+  color: var(--accent-cyan);
+  white-space: nowrap;
+}
+
+.bio-badge.bio-ready {
+  background: rgba(16, 185, 129, 0.2);
+  color: #6ee7b7;
+}
+
+.bio-badge.bio-sim {
+  background: rgba(245, 158, 11, 0.2);
+  color: #fcd34d;
+}
+
+.btn-fingerprint {
+  width: 100%;
+  min-height: 62px;
+  padding: 0.7rem 1rem;
+  border-radius: 15px;
+  border: 1.5px solid var(--accent-cyan);
+  background: var(--orb-bg);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: 0 10px 26px rgba(99, 102, 241, 0.35);
+  transition: transform 0.12s ease, opacity 0.15s ease;
+}
+
+.btn-fingerprint:active {
+  transform: scale(0.985);
+}
+
+.btn-fingerprint:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.btn-fingerprint-sim {
+  background: var(--bg-elevated);
+  border-color: var(--accent-amber);
+  box-shadow: none;
+}
+
+body.high-contrast .btn-fingerprint {
+  background: #ffe600;
+  color: #000000;
+  border-color: #ffffff;
+}
+
+.fp-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.16);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.fp-copy {
+  display: flex;
+  flex-direction: column;
+}
+
+.fp-label {
+  font-size: 0.96rem;
+  font-weight: 800;
+}
+
+.fp-sub {
+  font-size: 0.74rem;
+  opacity: 0.9;
+}
+
+.bio-sim-block {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.bio-sim-tests {
+  display: flex;
+  gap: 0.5rem;
+  justify-content: flex-end;
+}
+
+.bio-note {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
+.pin-fallback-divider {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  color: var(--text-muted);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.pin-fallback-divider::before,
+.pin-fallback-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--border-subtle);
+}
+
+.enroll-bio-banner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.85rem 1rem;
+  border-radius: var(--radius-md);
+  background: rgba(16, 185, 129, 0.12);
+  border: 1px solid rgba(16, 185, 129, 0.45);
+}
+
 .voice-pill-dot {
   width: 9px;
   height: 9px;

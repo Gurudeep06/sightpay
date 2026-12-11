@@ -1,0 +1,245 @@
+"""
+Unit & API tests for SightPay Fingerprint / Platform Biometric Sign-In:
+- Enrollment requires authenticated session (cannot enroll while locked)
+- Real WebAuthn platform enrollment + assertion success (challenge, origin, rpIdHash, UP+UV flags)
+- Failure cases: missing UV flag, mismatched challenge, unknown credential, un-enrolled account
+- Account lockout (3 wrong PINs) blocks biometric sign-in as well
+- Disabling biometric sign-in restores PIN-only state
+- Prototype simulation: success, cancelled, failed, and immediate PIN fallback
+"""
+
+import hashlib
+import json
+import pytest
+
+from backend.app import create_app
+from backend.services.biometric_service import b64url_encode
+
+
+@pytest.fixture()
+def bio_client(tmp_path):
+    db_file = tmp_path / "sightpay_bio_test.db"
+    app = create_app(
+        test_config={
+            "TESTING": True,
+            "SECRET_KEY": "biometric-test-secret",
+            "DB_BACKEND": "sqlite",
+            "SQLITE_PATH": str(db_file),
+            "MAX_PIN_ATTEMPTS": 3,
+            "LOCKOUT_MINUTES": 5,
+        }
+    )
+    with app.test_client() as client:
+        yield client
+
+
+def _make_auth_data(rp_id: str, flags: int = 0x05) -> str:
+    """Build valid 37-byte WebAuthn authenticatorData (rpIdHash + flags + signCount)."""
+    rp_hash = hashlib.sha256(rp_id.encode("utf-8")).digest()
+    raw = rp_hash + bytes([flags]) + b"\x00\x00\x00\x01"
+    return b64url_encode(raw)
+
+
+def test_biometric_requires_enrollment_before_signin(bio_client):
+    # Cannot register while logged out
+    assert bio_client.post("/biometric/register/options").status_code == 401
+
+    # Cannot sign in with real platform biometrics when not enrolled yet
+    opt = bio_client.post("/biometric/auth/options", json={"username": "asha_demo"})
+    assert opt.status_code == 404
+    assert opt.get_json()["code"] == "biometric_not_enrolled"
+
+    # Session metadata reports biometric_enabled=False initially
+    sess = bio_client.get("/session").get_json()
+    asha = next(u for u in sess["demo_users"] if u["username"] == "asha_demo")
+    assert asha["biometric_enabled"] is False
+
+
+def test_webauthn_platform_enroll_signin_and_disable(bio_client):
+    # 1. Unlock with PIN first
+    assert bio_client.post("/login", json={"username": "asha_demo", "pin": "1234"}).status_code == 200
+
+    # 2. Begin platform biometric enrollment
+    reg_opt = bio_client.post("/biometric/register/options")
+    assert reg_opt.status_code == 200
+    opts = reg_opt.get_json()["options"]
+    assert opts["authenticatorSelection"]["authenticatorAttachment"] == "platform"
+    assert opts["authenticatorSelection"]["userVerification"] == "required"
+
+    challenge = opts["challenge"]
+    rp_id = opts["rp"]["id"]
+    cred_id = b64url_encode(b"device-credential-id-asha-1")
+    reg_client_data = b64url_encode(
+        json.dumps(
+            {
+                "type": "webauthn.create",
+                "challenge": challenge,
+                "origin": f"http://{rp_id}",
+            }
+        ).encode("utf-8")
+    )
+
+    reg_done = bio_client.post(
+        "/biometric/register/verify",
+        json={
+            "credential_id": cred_id,
+            "client_data_json": reg_client_data,
+            "public_key": b64url_encode(b"mock-public-key-spki"),
+            "device_label": "Android Biometric Prompt",
+        },
+    )
+    assert reg_done.status_code == 200
+    assert reg_done.get_json()["enabled"] is True
+
+    # 3. Lock app -> /session reports biometric_enabled=True
+    assert bio_client.post("/logout").status_code == 200
+    sess = bio_client.get("/session").get_json()
+    asha = next(u for u in sess["demo_users"] if u["username"] == "asha_demo")
+    assert asha["biometric_enabled"] is True
+
+    # 4. Real platform biometric sign-in succeeds with UP+UV flags (0x05)
+    auth_opt = bio_client.post("/biometric/auth/options", json={"username": "asha_demo"})
+    assert auth_opt.status_code == 200
+    a_opts = auth_opt.get_json()["options"]
+    a_challenge = a_opts["challenge"]
+    a_rp_id = a_opts["rpId"]
+
+    auth_client_data = b64url_encode(
+        json.dumps(
+            {
+                "type": "webauthn.get",
+                "challenge": a_challenge,
+                "origin": f"http://{a_rp_id}",
+            }
+        ).encode("utf-8")
+    )
+    auth_ok = bio_client.post(
+        "/biometric/auth/verify",
+        json={
+            "username": "asha_demo",
+            "credential_id": cred_id,
+            "client_data_json": auth_client_data,
+            "authenticator_data": _make_auth_data(a_rp_id, flags=0x05),
+            "signature": b64url_encode(b"valid-os-assertion-signature-bytes"),
+        },
+    )
+    assert auth_ok.status_code == 200
+    body = auth_ok.get_json()
+    assert body["authenticated"] is True
+    assert body["is_simulated"] is False
+    assert "pin_hash" not in body["user"]
+    assert bio_client.get("/balance").status_code == 200
+
+    # 5. Disable biometric sign-in -> lock -> biometric auth now rejected
+    assert bio_client.post("/biometric/disable").status_code == 200
+    assert bio_client.post("/logout").status_code == 200
+    assert bio_client.post("/biometric/auth/options", json={"username": "asha_demo"}).status_code == 404
+
+
+def test_webauthn_rejects_missing_uv_flag_and_bad_challenge(bio_client):
+    # Enroll first
+    assert bio_client.post("/login", json={"username": "asha_demo", "pin": "1234"}).status_code == 200
+    reg_opts = bio_client.post("/biometric/register/options").get_json()["options"]
+    rp_id = reg_opts["rp"]["id"]
+    cred_id = b64url_encode(b"cred-uv-test")
+    assert (
+        bio_client.post(
+            "/biometric/register/verify",
+            json={
+                "credential_id": cred_id,
+                "client_data_json": b64url_encode(
+                    json.dumps(
+                        {"type": "webauthn.create", "challenge": reg_opts["challenge"], "origin": f"http://{rp_id}"}
+                    ).encode()
+                ),
+            },
+        ).status_code
+        == 200
+    )
+    assert bio_client.post("/logout").status_code == 200
+
+    # Failure Case 1: UV flag missing (flags=0x01 only UP, no OS biometric verification)
+    a_opts = bio_client.post("/biometric/auth/options", json={"username": "asha_demo"}).get_json()["options"]
+    no_uv = bio_client.post(
+        "/biometric/auth/verify",
+        json={
+            "username": "asha_demo",
+            "credential_id": cred_id,
+            "client_data_json": b64url_encode(
+                json.dumps(
+                    {"type": "webauthn.get", "challenge": a_opts["challenge"], "origin": f"http://{a_opts['rpId']}"}
+                ).encode()
+            ),
+            "authenticator_data": _make_auth_data(a_opts["rpId"], flags=0x01),
+            "signature": b64url_encode(b"sig-bytes-123456"),
+        },
+    )
+    assert no_uv.status_code == 401
+    assert no_uv.get_json()["code"] == "biometric_not_verified"
+
+    # Failure Case 2: Mismatched challenge
+    a_opts2 = bio_client.post("/biometric/auth/options", json={"username": "asha_demo"}).get_json()["options"]
+    bad_ch = bio_client.post(
+        "/biometric/auth/verify",
+        json={
+            "username": "asha_demo",
+            "credential_id": cred_id,
+            "client_data_json": b64url_encode(
+                json.dumps(
+                    {"type": "webauthn.get", "challenge": "wrong-challenge", "origin": f"http://{a_opts2['rpId']}"}
+                ).encode()
+            ),
+            "authenticator_data": _make_auth_data(a_opts2["rpId"], flags=0x05),
+            "signature": b64url_encode(b"sig-bytes-123456"),
+        },
+    )
+    assert bad_ch.status_code == 401
+    assert bad_ch.get_json()["code"] == "biometric_challenge_mismatch"
+
+    # PIN fallback still works immediately right after biometric failures!
+    assert bio_client.post("/login", json={"username": "asha_demo", "pin": "1234"}).status_code == 200
+
+
+def test_simulated_biometric_outcomes_and_pin_fallback(bio_client):
+    # 1. Cancelled simulation -> stays locked, explains PIN fallback
+    cancel = bio_client.post("/biometric/simulate", json={"username": "asha_demo", "outcome": "cancelled"})
+    assert cancel.status_code == 400
+    assert cancel.get_json()["code"] == "biometric_cancelled"
+    assert cancel.get_json()["is_simulated"] is True
+    assert bio_client.get("/balance").status_code == 401
+
+    # 2. Failed simulation -> stays locked, explicitly labeled simulation, PIN fallback works
+    fail = bio_client.post("/biometric/simulate", json={"username": "asha_demo", "outcome": "failed"})
+    assert fail.status_code == 401
+    assert fail.get_json()["code"] == "biometric_failed"
+    assert "not real fingerprint verification" in fail.get_json()["error"].lower()
+    assert bio_client.get("/balance").status_code == 401
+
+    # 3. Immediate PIN fallback works cleanly after cancellation & failure
+    pin_ok = bio_client.post("/login", json={"username": "asha_demo", "pin": "1234"})
+    assert pin_ok.status_code == 200
+    assert bio_client.post("/logout").status_code == 200
+
+    # 4. Simulated success -> explicitly labeled prototype simulation
+    ok = bio_client.post("/biometric/simulate", json={"username": "asha_demo", "outcome": "success"})
+    assert ok.status_code == 200
+    data = ok.get_json()
+    assert data["authenticated"] is True
+    assert data["is_simulated"] is True
+    assert "not real fingerprint verification" in data["spoken_summary"].lower()
+    assert bio_client.get("/balance").status_code == 200
+
+
+def test_lockout_also_blocks_biometric_signin(bio_client):
+    # Lock asha_demo with 3 wrong PIN attempts
+    for wrong in ("9999", "8888", "7777"):
+        bio_client.post("/login", json={"username": "asha_demo", "pin": wrong})
+
+    # Biometric simulation and WebAuthn options are BOTH blocked with HTTP 423 Locked
+    sim_locked = bio_client.post("/biometric/simulate", json={"username": "asha_demo", "outcome": "success"})
+    assert sim_locked.status_code == 423
+    assert sim_locked.get_json()["locked"] is True
+
+    opt_locked = bio_client.post("/biometric/auth/options", json={"username": "asha_demo"})
+    assert opt_locked.status_code == 423
+    assert opt_locked.get_json()["locked"] is True

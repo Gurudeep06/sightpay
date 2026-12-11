@@ -6,9 +6,10 @@
 
 ## What's Inside (SightPay v2)
 
-1. **Blind-Accessible Touch-to-Hear & Long-Press PIN Lock Screen:**
-   - Touching any number immediately announces the digit aloud (*"Five — hold to select"*).
-   - Long-pressing (~0.55s) fills a radial progress ring, confirms with a chime + vibration, and selects the digit—automatically logging in on the 4th digit.
+1. **Primary Fingerprint Sign-In + Blind-Accessible PIN Fallback:**
+   - **Sign in with fingerprint** appears at the top of the opening lock screen as the primary quick sign-in option whenever supported by the device/browser and enrolled by the user, using the OS/device **WebAuthn Platform Authenticator** (Android BiometricPrompt, Windows Hello, Apple Touch ID / Face ID). SightPay **never** scans, captures, or stores raw fingerprint images.
+   - If the device/browser does not expose a platform biometric prompt, SightPay shows a **clearly labeled Prototype Simulation** (*not real fingerprint verification*) with Test Cancel and Test Failure controls.
+   - The **touch-to-hear & long-press 4-digit PIN keypad** always remains immediately accessible right below on the same screen as a non-blocking fallback.
    - **Set Custom PIN** (`POST /pin/set`): choose any 4-digit PIN right on the lock screen or in Settings (stored strictly as a `bcrypt` hash). Default demo PINs are `1234` (Asha Rao) and `5678` (Rohan Kulkarni).
 2. **Modern Neobank UI & Gesture Wake:**
    - Sleek dark fintech layout with card balance hero, UPI Quick Pay row, bottom navigation with a central floating Voice Orb, and an optional **High-Contrast Flat Mode** + **Large Text Mode** in Settings.
@@ -205,10 +206,17 @@ Run `.\scripts\share_mobile_link.ps1` while `python -m backend.app` is running l
 
 | Feature | Chrome / Edge | Firefox / Safari | SightPay Fallback |
 |---|---|---|---|
+| Fingerprint / Biometrics (WebAuthn Platform Authenticator) | Supported on Android BiometricPrompt & Windows Hello (HTTPS or `localhost`) | Supported on Safari Touch ID / Face ID (HTTPS); varies on desktop Firefox | Clearly labeled **Prototype Simulation** when unsupported + always-available 4-digit **PIN keypad fallback** |
 | Speech Recognition (`SpeechRecognition`) | Supported (requires mic permission) | Limited / Unavailable in some builds | Type any command in the text-command box or use Quick Action buttons |
 | Speech Synthesis (`speechSynthesis`) | Supported | Supported (available voices vary by OS) | Live status readout card + ARIA live regions for screen readers |
 | Web Audio API tones | Supported (after first user gesture) | Supported | Paired with visible text & screen-reader announcements |
 | Vibration API (`navigator.vibrate`) | Android Chrome/Edge | Usually unavailable on desktop OSes | Audio tones + visual/ARIA cues |
+
+### Fingerprint / Biometric Limitations & Prototype Notes
+- **No raw fingerprint capture:** Web apps cannot and must not capture or store fingerprint images. SightPay strictly delegates biometric prompts to the OS via WebAuthn (`PublicKeyCredential`, `authenticatorAttachment: "platform"`, `userVerification: "required"`).
+- **HTTPS & Device Enrollment Required:** Real OS biometric prompts require **HTTPS** (or `http://localhost`) and a device with screen lock + fingerprint/biometrics enrolled in OS settings. Unlock once with your PIN and tap **Enable Fingerprint Sign-In** (on Home or in **More Options / Settings**) to enroll your device.
+- **Prototype Simulation Disclosure:** On browsers or devices without a platform biometric authenticator, SightPay offers a clearly labeled **Demo Simulation** button (plus **Test Cancel** and **Test Failure** buttons) that explicitly announces it is a prototype simulation and **not** real fingerprint verification.
+- **Production Cryptographic Verification Note:** This educational prototype validates the WebAuthn one-time challenge, origin, `rpIdHash`, User Present (`UP`), User Verified (`UV`) flags, registered credential ID, and 5-minute lockout state. A production financial app would additionally verify full COSE ECDSA/RSA assertion signatures and hardware attestation using a certified FIDO2/WebAuthn library.
 
 ### Steps That Cannot Be Completed by Voice Alone
 - **Private PIN entry:** Intentionally requires the on-screen keypad or physical keyboard so nearby listeners cannot overhear digits.

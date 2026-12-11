@@ -177,6 +177,16 @@ class InMemoryTestDB:
                 note TEXT NULL,
                 attempted_at TEXT NOT NULL DEFAULT (DATETIME('now', 'localtime'))
             );
+            CREATE TABLE biometric_credentials (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                credential_id TEXT NOT NULL UNIQUE,
+                public_key_b64 TEXT NULL,
+                device_label TEXT NOT NULL DEFAULT 'Device Biometric Authenticator',
+                enabled INTEGER NOT NULL DEFAULT 1,
+                created_at TEXT NOT NULL DEFAULT (DATETIME('now', 'localtime')),
+                last_used_at TEXT NULL
+            );
             """
         )
 

@@ -168,6 +168,25 @@ class SQLiteDatabaseManager:
             cur.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='users'")
             if cur.fetchone() is None:
                 self._create_schema_and_seed(conn)
+            else:
+                # Non-destructive migration for existing SQLite cloud DBs adding biometric_credentials
+                cur.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='biometric_credentials'")
+                if cur.fetchone() is None:
+                    cur.execute(
+                        """
+                        CREATE TABLE biometric_credentials (
+                            id INTEGER PRIMARY KEY AUTOINCREMENT,
+                            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                            credential_id TEXT NOT NULL UNIQUE,
+                            public_key_b64 TEXT NULL,
+                            device_label TEXT NOT NULL DEFAULT 'Device Biometric Authenticator',
+                            enabled INTEGER NOT NULL DEFAULT 1,
+                            created_at TEXT NOT NULL DEFAULT (DATETIME('now', 'localtime')),
+                            last_used_at TEXT NULL
+                        )
+                        """
+                    )
+                    conn.commit()
         finally:
             conn.close()
 
@@ -184,6 +203,7 @@ class SQLiteDatabaseManager:
         cur.executescript(
             """
             PRAGMA foreign_keys = OFF;
+            DROP TABLE IF EXISTS biometric_credentials;
             DROP TABLE IF EXISTS login_attempts;
             DROP TABLE IF EXISTS alerts;
             DROP TABLE IF EXISTS bills;
@@ -283,6 +303,17 @@ class SQLiteDatabaseManager:
                 ip_address TEXT NULL,
                 note TEXT NULL,
                 attempted_at TEXT NOT NULL DEFAULT (DATETIME('now', 'localtime'))
+            );
+
+            CREATE TABLE biometric_credentials (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                credential_id TEXT NOT NULL UNIQUE,
+                public_key_b64 TEXT NULL,
+                device_label TEXT NOT NULL DEFAULT 'Device Biometric Authenticator',
+                enabled INTEGER NOT NULL DEFAULT 1,
+                created_at TEXT NOT NULL DEFAULT (DATETIME('now', 'localtime')),
+                last_used_at TEXT NULL
             );
             """
         )

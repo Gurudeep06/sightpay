@@ -7,6 +7,7 @@
 USE sightpay_demo;
 
 SET FOREIGN_KEY_CHECKS = 0;
+TRUNCATE TABLE biometric_credentials;
 TRUNCATE TABLE login_attempts;
 TRUNCATE TABLE alerts;
 TRUNCATE TABLE bills;

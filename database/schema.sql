@@ -8,6 +8,7 @@ CREATE DATABASE IF NOT EXISTS sightpay_demo
 USE sightpay_demo;
 
 SET FOREIGN_KEY_CHECKS = 0;
+DROP TABLE IF EXISTS biometric_credentials;
 DROP TABLE IF EXISTS login_attempts;
 DROP TABLE IF EXISTS alerts;
 DROP TABLE IF EXISTS bills;
@@ -127,7 +128,7 @@ CREATE TABLE alerts (
     INDEX idx_alerts_user_created (user_id, created_at)
 ) ENGINE=InnoDB;
 
--- 7. Login attempts audit log (NEVER stores PIN digits)
+-- 7. Login attempts audit log (NEVER stores PIN digits or biometric images)
 CREATE TABLE login_attempts (
     id INT AUTO_INCREMENT PRIMARY KEY,
     user_id INT NULL,
@@ -138,5 +139,20 @@ CREATE TABLE login_attempts (
     attempted_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT fk_login_attempts_user
         FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL,
-    INDEX idx_login_attempts_user_time (username, attempted_at)
+    INDEX idx_attempts_user_time (username, attempted_at)
+) ENGINE=InnoDB;
+
+-- 8. WebAuthn platform biometric credentials (stores ONLY public credential metadata, NEVER fingerprint images)
+CREATE TABLE biometric_credentials (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    credential_id VARCHAR(512) NOT NULL UNIQUE,
+    public_key_b64 TEXT NULL,
+    device_label VARCHAR(120) NOT NULL DEFAULT 'Device Biometric Authenticator',
+    enabled TINYINT(1) NOT NULL DEFAULT 1,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    last_used_at DATETIME NULL,
+    CONSTRAINT fk_biometric_user
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    INDEX idx_biometric_user_enabled (user_id, enabled)
 ) ENGINE=InnoDB;

@@ -17,6 +17,7 @@
   const Intent = window.SightPayIntent;
   const Gestures = window.SightPayGestures;
   const Keypad = window.SightPayKeypad;
+  const Biometric = window.SightPayBiometric;
   const QRScanner = window.SightPayQRScanner;
 
   const $ = (id) => document.getElementById(id);
@@ -24,6 +25,8 @@
   const state = {
     authenticated: false,
     user: null,
+    demoUsers: [],
+    biometricEnrolled: false,
     activeTab: "home",
     contacts: [],
     bills: [],
@@ -137,13 +140,187 @@
   function renderCapabilities() {
     const el = $("capability-summary");
     if (!el) return;
+    const bioLabel = Biometric
+      ? Biometric.support.platformAvailable
+        ? `Biometrics: ${Biometric.detectDeviceLabel()}`
+        : "Biometrics: Prototype Simulation Only"
+      : "Biometrics: Unavailable";
     const items = [
+      bioLabel,
       `Voice Input: ${Voice.support.stt ? "Ready" : "Use Type fallback"}`,
       `Speech Output: ${Voice.support.tts ? "Ready" : "Visual/ARIA"}`,
       `QR Detector: ${QRScanner.hasBarcodeDetector ? "Native" : "Practice Mode"}`,
       `Vibration: ${Feedback.support.vibration ? "Supported" : "Desktop/Audio"}`,
     ];
     el.innerHTML = items.map((t) => `<span class="cap-chip">${escapeHtml(t)}</span>`).join("");
+  }
+
+  // --- Primary Fingerprint / Platform Biometric Lock-Screen UI ---
+  function getSelectedDemoUserObj() {
+    const sel = $("select-demo-user");
+    const uname = sel ? sel.value : "asha_demo";
+    return state.demoUsers.find((u) => u.username === uname) || null;
+  }
+
+  function refreshLockBiometricUI() {
+    const realBtn = $("btn-fingerprint-signin");
+    const simBlock = $("biometric-sim-block");
+    const badge = $("biometric-mode-badge");
+    const note = $("biometric-status-note");
+    if (!realBtn || !simBlock || !badge || !note || !Biometric) return;
+
+    badge.classList.remove("bio-ready", "bio-sim");
+
+    if (!Biometric.support.checked) {
+      badge.textContent = "Checking device…";
+      return;
+    }
+
+    const selected = getSelectedDemoUserObj();
+    const userLabel = selected ? selected.full_name : "this account";
+    const isEnrolled = Boolean(selected && selected.biometric_enabled);
+
+    if (Biometric.support.platformAvailable) {
+      simBlock.classList.add("hidden");
+      if (isEnrolled) {
+        realBtn.classList.remove("hidden");
+        badge.textContent = "Device Biometric Ready";
+        badge.classList.add("bio-ready");
+        note.textContent =
+          "Primary quick sign-in active via your device’s built-in biometric prompt. Your 4-digit PIN keypad below is always available as a fallback.";
+      } else {
+        realBtn.classList.add("hidden");
+        badge.textContent = "Not Yet Enabled";
+        note.textContent =
+          `Fingerprint sign-in is supported on this device, but not yet enabled for ${userLabel}. Sign in with your 4-digit PIN below, then enable Fingerprint Sign-In in More Options.`;
+      }
+    } else {
+      realBtn.classList.add("hidden");
+      simBlock.classList.remove("hidden");
+      badge.textContent = "Prototype Simulation";
+      badge.classList.add("bio-sim");
+      note.textContent =
+        "Real platform fingerprint sign-in is unavailable on this browser/device. You can test the clearly labeled Demo Simulation above (not real fingerprint verification), or sign in with your 4-digit PIN below.";
+    }
+  }
+
+  function refreshSettingsBiometricUI() {
+    const enrollBtn = $("btn-settings-enroll-bio");
+    const disableBtn = $("btn-settings-disable-bio");
+    const desc = $("settings-bio-desc");
+    const homeBanner = $("home-enroll-bio-card");
+    if (!enrollBtn || !disableBtn || !desc || !Biometric) return;
+
+    if (!Biometric.support.platformAvailable) {
+      enrollBtn.classList.add("hidden");
+      disableBtn.classList.add("hidden");
+      if (homeBanner) homeBanner.classList.add("hidden");
+      desc.textContent =
+        "This browser or device does not expose a built-in platform biometric authenticator (WebAuthn). SightPay uses your PIN and a clearly labeled prototype simulation on the lock screen instead. SightPay never scans or stores fingerprint images.";
+      return;
+    }
+
+    if (state.biometricEnrolled) {
+      enrollBtn.classList.add("hidden");
+      disableBtn.classList.remove("hidden");
+      if (homeBanner) homeBanner.classList.add("hidden");
+      desc.textContent =
+        `Fingerprint sign-in is ENABLED via ${Biometric.detectDeviceLabel()}. Next time you open SightPay, “Sign in with fingerprint” will be your primary quick sign-in option (with PIN fallback).`;
+    } else {
+      enrollBtn.classList.remove("hidden");
+      disableBtn.classList.add("hidden");
+      if (homeBanner) homeBanner.classList.remove("hidden");
+      desc.textContent =
+        `Your device supports ${Biometric.detectDeviceLabel()}. Enable fingerprint sign-in to unlock SightPay quickly through your OS biometric prompt—SightPay never scans or stores fingerprint images.`;
+    }
+  }
+
+  async function handleRealFingerprintSignIn() {
+    showLockFeedback("");
+    const username = $("select-demo-user").value;
+    const btn = $("btn-fingerprint-signin");
+    if (btn) btn.disabled = true;
+
+    Feedback.keyPress();
+    Voice.speak(
+      "Opening your device fingerprint prompt. Your PIN keypad remains available below.",
+      { updateStatusBar: false, saveAsLast: false }
+    );
+
+    const res = await Biometric.signInWithPlatformBiometric(username);
+    if (btn) btn.disabled = false;
+
+    if (!res.ok) {
+      Feedback.error();
+      const msg = res.error || "Fingerprint sign-in failed. Please enter your 4-digit PIN below.";
+      showLockFeedback(msg, true);
+      Voice.speak(msg, { updateStatusBar: false, assertive: true });
+      return;
+    }
+
+    if (res.data.safety) state.safety = res.data.safety;
+    if (Gestures.enableMotionSensor) Gestures.enableMotionSensor();
+    Feedback.success();
+    await setUnlockedView(res.data.user, res.data.spoken_summary);
+  }
+
+  async function handleSimulatedBiometricSignIn(outcome = "success") {
+    showLockFeedback("");
+    const username = $("select-demo-user").value;
+    Feedback.keyPress();
+
+    const res = await Biometric.simulateBiometric(username, outcome);
+    if (!res.ok) {
+      Feedback.error();
+      const msg =
+        res.error ||
+        "Simulated biometric check did not succeed. Please enter your 4-digit PIN below.";
+      showLockFeedback(msg, true);
+      Voice.speak(msg, { updateStatusBar: false, assertive: true });
+      return;
+    }
+
+    if (res.data.safety) state.safety = res.data.safety;
+    if (Gestures.enableMotionSensor) Gestures.enableMotionSensor();
+    Feedback.success();
+    await setUnlockedView(res.data.user, res.data.spoken_summary);
+  }
+
+  async function handleEnrollFingerprint() {
+    if (!Biometric || !state.user) return;
+    Feedback.keyPress();
+    Voice.speak(
+      "Opening your device biometric prompt to enable fingerprint sign-in.",
+      { saveAsLast: false }
+    );
+    const res = await Biometric.enrollOnDevice();
+    if (!res.ok) {
+      Feedback.error();
+      Voice.speak(res.error || "Could not enable fingerprint sign-in.", { assertive: true });
+      return;
+    }
+    state.biometricEnrolled = true;
+    const match = state.demoUsers.find((u) => u.username === state.user.username);
+    if (match) match.biometric_enabled = true;
+    refreshSettingsBiometricUI();
+    Feedback.success();
+    Voice.speak(res.data.spoken_summary);
+  }
+
+  async function handleDisableFingerprint() {
+    if (!state.user) return;
+    const res = await API.biometricDisable();
+    if (!res.ok) {
+      Feedback.error();
+      Voice.speak(res.data.error || "Could not disable fingerprint sign-in.", { assertive: true });
+      return;
+    }
+    state.biometricEnrolled = false;
+    const match = state.demoUsers.find((u) => u.username === state.user.username);
+    if (match) match.biometric_enabled = false;
+    refreshSettingsBiometricUI();
+    Feedback.success();
+    Voice.speak(res.data.spoken_summary);
   }
 
   // --- Locked / Unlocked Transitions ---
@@ -159,6 +336,7 @@
     $("view-locked").classList.remove("hidden");
     Keypad.setCustomPinMode(false);
     Keypad.clear(true);
+    refreshLockBiometricUI();
 
     if (announceText) {
       Voice.speak(announceText, { updateStatusBar: false });
@@ -190,13 +368,23 @@
 
   // --- Data Refresh & Renderers ---
   async function refreshAccountPanels() {
-    const [balRes, histRes, contactsRes, billsRes, alertsRes] = await Promise.all([
+    const [balRes, histRes, contactsRes, billsRes, alertsRes, bioRes] = await Promise.all([
       API.getBalance(),
       API.getHistory(10),
       API.getContacts(),
       API.getBills(),
       API.getAlerts(),
+      API.biometricStatus(),
     ]);
+
+    if (bioRes.ok) {
+      state.biometricEnrolled = Boolean(bioRes.data.enrolled);
+      if (state.user) {
+        const match = state.demoUsers.find((u) => u.username === state.user.username);
+        if (match) match.biometric_enabled = state.biometricEnrolled;
+      }
+      refreshSettingsBiometricUI();
+    }
 
     if (balRes.ok) {
       const b = balRes.data;
@@ -1208,16 +1396,44 @@
     if (pinVoiceBtn) {
       pinVoiceBtn.addEventListener("click", () => {
         Feedback.keyPress();
-        Voice.speak(
-          "Welcome to SightPay accessible banking. Enter your 4-digit PIN to unlock. Touch any number on the screen to hear what number it is, and hold the same number to select it. Or tap Set Custom PIN to choose your own PIN.",
-          { updateStatusBar: false }
-        );
+        const selected = getSelectedDemoUserObj();
+        const bioReady =
+          Biometric &&
+          Biometric.support.platformAvailable &&
+          selected &&
+          selected.biometric_enabled;
+        const guide = bioReady
+          ? "Welcome to SightPay accessible banking. Tap Sign in with fingerprint at the top for quick biometric unlock, or enter your 4-digit PIN below. Touch any number to hear it, and hold to select."
+          : "Welcome to SightPay accessible banking. Enter your 4-digit PIN to unlock. Touch any number on the screen to hear what number it is, and hold the same number to select it. Or tap Set Custom PIN to choose your own PIN.";
+        Voice.speak(guide, { updateStatusBar: false });
       });
     }
+
+    const fpSignInBtn = $("btn-fingerprint-signin");
+    if (fpSignInBtn) fpSignInBtn.addEventListener("click", handleRealFingerprintSignIn);
+
+    const fpSimBtn = $("btn-fingerprint-sim");
+    if (fpSimBtn) fpSimBtn.addEventListener("click", () => handleSimulatedBiometricSignIn("success"));
+
+    document.querySelectorAll("[data-bio-sim]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        handleSimulatedBiometricSignIn(btn.getAttribute("data-bio-sim"));
+      });
+    });
+
+    const homeEnrollBio = $("btn-home-enroll-bio");
+    if (homeEnrollBio) homeEnrollBio.addEventListener("click", handleEnrollFingerprint);
+
+    const settingsEnrollBio = $("btn-settings-enroll-bio");
+    if (settingsEnrollBio) settingsEnrollBio.addEventListener("click", handleEnrollFingerprint);
+
+    const settingsDisableBio = $("btn-settings-disable-bio");
+    if (settingsDisableBio) settingsDisableBio.addEventListener("click", handleDisableFingerprint);
 
     $("select-demo-user").addEventListener("change", () => {
       Keypad.clear(true);
       showLockFeedback("");
+      refreshLockBiometricUI();
     });
 
     $("btn-toggle-pin-mode").addEventListener("click", () => {
@@ -1454,14 +1670,17 @@
       },
     });
 
-    // Run language config + session lock-reset in parallel in the background
-    const [langRes, sessRes] = await Promise.all([
+    // Run platform biometric check + language config + session lock-reset in parallel
+    const [, langRes, sessRes] = await Promise.all([
+      Biometric ? Biometric.checkSupport() : Promise.resolve(false),
       API.getLanguageConfig().catch(() => ({ ok: false })),
       API.logout()
         .catch(() => {})
         .then(() => API.getSession())
         .catch(() => ({ ok: false, data: { error: "Cannot reach SightPay backend." } })),
     ]);
+
+    renderCapabilities();
 
     if (langRes.ok) Intent.setConfig(langRes.data);
 
@@ -1470,21 +1689,25 @@
         (sessRes.data && sessRes.data.error) || "Cannot reach SightPay backend.",
         true
       );
+      refreshLockBiometricUI();
       return;
     }
 
     if (sessRes.data.safety) state.safety = sessRes.data.safety;
+    state.demoUsers = Array.isArray(sessRes.data.demo_users) ? sessRes.data.demo_users : [];
 
     const userSelect = $("select-demo-user");
-    if (userSelect && Array.isArray(sessRes.data.demo_users) && sessRes.data.demo_users.length) {
+    if (userSelect && state.demoUsers.length) {
       userSelect.innerHTML = "";
-      sessRes.data.demo_users.forEach((u) => {
+      state.demoUsers.forEach((u) => {
         const opt = document.createElement("option");
         opt.value = u.username;
         opt.textContent = `${u.full_name} • ${u.upi_id || u.username}`;
         userSelect.appendChild(opt);
       });
     }
+
+    refreshLockBiometricUI();
 
     // Re-lock automatically if user leaves/minimizes the installed mobile app (>5s avoids locking during quick mic/camera OS permission popups)
     let hiddenAt = 0;

@@ -89,11 +89,69 @@
         </button>
       </div>
 
-      <!-- Dynamic Clickable Voice Instruction Pill (tapping immediately speaks PIN guide on mobile) -->
+      <!-- Dynamic Clickable Voice Instruction Pill (tapping immediately speaks sign-in guide on mobile) -->
       <button type="button" id="pin-voice-banner" class="voice-pill voice-pill-btn" aria-live="polite">
         <span class="voice-pill-dot" aria-hidden="true"></span>
-        <span id="pin-voice-text">Tap here to hear PIN instructions • Touch any number to hear it, hold to select.</span>
+        <span id="pin-voice-text">Tap here to hear sign-in instructions • Fingerprint quick sign-in or 4-digit PIN below.</span>
       </button>
+
+      <!-- PRIMARY QUICK SIGN-IN: FINGERPRINT / PLATFORM BIOMETRIC (PIN keypad always stays available below) -->
+      <section id="biometric-signin-card" class="biometric-card" aria-labelledby="biometric-card-heading">
+        <div class="biometric-card-head">
+          <h2 id="biometric-card-heading" class="biometric-title">Quick Biometric Sign-In</h2>
+          <span id="biometric-mode-badge" class="bio-badge">Checking device…</span>
+        </div>
+
+        <!-- Shown ONLY when device supports real OS platform biometrics AND user has enrolled & enabled it -->
+        <button
+          type="button"
+          id="btn-fingerprint-signin"
+          class="btn-fingerprint hidden"
+          aria-label="Sign in with fingerprint using your device biometric prompt"
+        >
+          <span class="fp-icon" aria-hidden="true">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 11c0 3.517-1.009 6.799-2.753 9.571m-3.44-2.04.054-.09A13.916 13.916 0 0 0 8 11a4 4 0 1 1 8 0c0 1.017-.07 2.019-.203 3m-2.118 6.844A21.88 21.88 0 0 0 15.171 17m3.839 1.132c.645-2.266.99-4.659.99-7.132A8 8 0 0 0 8 4.07M3 15.364c.64-1.319 1-2.8 1-4.364 0-1.457.39-2.823 1.07-4"/>
+            </svg>
+          </span>
+          <span class="fp-copy">
+            <span class="fp-label">Sign in with fingerprint</span>
+            <span class="fp-sub">Uses your device’s built-in biometric prompt</span>
+          </span>
+        </button>
+
+        <!-- Shown ONLY when device/browser lacks a real platform biometric prompt (Clearly labeled Prototype Simulation!) -->
+        <div id="biometric-sim-block" class="bio-sim-block hidden">
+          <button
+            type="button"
+            id="btn-fingerprint-sim"
+            class="btn-fingerprint btn-fingerprint-sim"
+            aria-label="Simulated biometric sign-in demo — prototype simulation only, not real fingerprint verification"
+          >
+            <span class="fp-icon" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 11c0 3.517-1.009 6.799-2.753 9.571m-3.44-2.04.054-.09A13.916 13.916 0 0 0 8 11a4 4 0 1 1 8 0c0 1.017-.07 2.019-.203 3m-2.118 6.844A21.88 21.88 0 0 0 15.171 17m3.839 1.132c.645-2.266.99-4.659.99-7.132A8 8 0 0 0 8 4.07M3 15.364c.64-1.319 1-2.8 1-4.364 0-1.457.39-2.823 1.07-4"/>
+              </svg>
+            </span>
+            <span class="fp-copy">
+              <span class="fp-label">Sign in with fingerprint (Demo Simulation)</span>
+              <span class="fp-sub">Prototype simulation only — not real fingerprint verification</span>
+            </span>
+          </button>
+          <div class="bio-sim-tests" role="group" aria-label="Test simulated biometric outcomes">
+            <button type="button" class="mini-pill" data-bio-sim="cancelled">Test Cancel</button>
+            <button type="button" class="mini-pill" data-bio-sim="failed">Test Failure</button>
+          </div>
+        </div>
+
+        <p id="biometric-status-note" class="bio-note" role="status" aria-live="polite">
+          Checking device biometric support… Your PIN keypad below is always available.
+        </p>
+      </section>
+
+      <div class="pin-fallback-divider" role="separator">
+        <span>OR ENTER 4-DIGIT PIN (FALLBACK)</span>
+      </div>
 
       <!-- Masked 4-Digit PIN Dots -->
       <div class="pin-indicator-block">
@@ -302,6 +360,15 @@
                 <div class="limit-fill" id="daily-limit-fill" style="width: 0%;"></div>
               </div>
             </div>
+          </div>
+
+          <!-- One-Tap Prompt to Enable Device Fingerprint Sign-In (shown when supported & not yet enrolled) -->
+          <div id="home-enroll-bio-card" class="enroll-bio-banner hidden" role="region" aria-label="Enable fingerprint sign-in">
+            <div class="gesture-copy">
+              <div class="gesture-title">Enable Fingerprint Sign-In</div>
+              <div class="gesture-sub">Use your device’s built-in biometric prompt to unlock SightPay faster next time (PIN always stays available).</div>
+            </div>
+            <button type="button" id="btn-home-enroll-bio" class="btn btn-emerald btn-sm">Enable</button>
           </div>
 
           <!-- Gesture Activation Strip (True Mobile + Desktop Gestures) -->
@@ -552,6 +619,21 @@
         <!-- ================= TAB 5: SETTINGS & ACCESSIBILITY ================= -->
         <section id="tab-settings" class="tab-panel hidden" aria-label="Settings and Accessibility">
           <div class="settings-card">
+            <h2>Fingerprint Sign-In (Device Biometrics)</h2>
+            <p id="settings-bio-desc" class="muted-copy">
+              Uses your device’s built-in OS biometric prompt via WebAuthn. SightPay never scans or stores fingerprint images.
+            </p>
+            <div class="settings-btn-stack">
+              <button type="button" id="btn-settings-enroll-bio" class="btn btn-emerald btn-full">
+                Enable Fingerprint Sign-In on This Device
+              </button>
+              <button type="button" id="btn-settings-disable-bio" class="btn btn-ghost btn-full hidden">
+                Disable Fingerprint Sign-In
+              </button>
+            </div>
+          </div>
+
+          <div class="settings-card">
             <h2>Custom PIN Security</h2>
             <p class="muted-copy">Set any 4-digit PIN you prefer. Stored strictly as a bcrypt hash.</p>
             <form id="settings-pin-form" class="settings-pin-row">
@@ -692,14 +774,15 @@
   </div>
 
   <!-- Vanilla JS Modules -->
-  <script src="/js/api.js?v=7"></script>
-  <script src="/js/feedback.js?v=7"></script>
-  <script src="/js/voice.js?v=7"></script>
-  <script src="/js/intent.js?v=7"></script>
-  <script src="/js/gestures.js?v=7"></script>
-  <script src="/js/keypad.js?v=7"></script>
-  <script src="/js/qrscanner.js?v=7"></script>
-  <script src="/js/pwa.js?v=7"></script>
-  <script src="/js/app.js?v=7"></script>
+  <script src="/js/api.js?v=8"></script>
+  <script src="/js/feedback.js?v=8"></script>
+  <script src="/js/voice.js?v=8"></script>
+  <script src="/js/intent.js?v=8"></script>
+  <script src="/js/gestures.js?v=8"></script>
+  <script src="/js/keypad.js?v=8"></script>
+  <script src="/js/biometric.js?v=8"></script>
+  <script src="/js/qrscanner.js?v=8"></script>
+  <script src="/js/pwa.js?v=8"></script>
+  <script src="/js/app.js?v=8"></script>
 </body>
 </html>

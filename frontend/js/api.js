@@ -132,5 +132,29 @@ window.SightPayAPI = (function () {
         body: { alert_type: alertType, note },
       });
     },
+    biometricStatus() {
+      return request("/biometric/status");
+    },
+    biometricRegisterOptions() {
+      return request("/biometric/register/options", { method: "POST" });
+    },
+    biometricRegisterVerify(payload) {
+      return request("/biometric/register/verify", { method: "POST", body: payload });
+    },
+    biometricDisable() {
+      return request("/biometric/disable", { method: "POST" });
+    },
+    biometricAuthOptions(username) {
+      return request("/biometric/auth/options", { method: "POST", body: { username } });
+    },
+    biometricAuthVerify(payload) {
+      return request("/biometric/auth/verify", { method: "POST", body: payload });
+    },
+    biometricSimulate(username, outcome = "success") {
+      return request("/biometric/simulate", {
+        method: "POST",
+        body: { username, outcome },
+      });
+    },
   };
 })();
