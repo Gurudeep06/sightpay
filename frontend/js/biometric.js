@@ -1,15 +1,14 @@
 /**
- * SightPay Platform Biometric (WebAuthn) & Clearly-Labeled Prototype Simulation Module
+ * SightPay Platform Biometric (WebAuthn) & Clearly-Labeled Prototype Simulation Module (v2)
  *
  * PRIVACY & SECURITY:
- * - Never scans, reads, or stores fingerprint images.
- * - Uses only the OS/device WebAuthn platform authenticator
+ * - Never accesses, scans, captures, or stores fingerprint images.
+ * - Uses ONLY the device/OS secure biometric prompt via WebAuthn Platform Authenticator
  *   (`PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()`).
- * - Only offers real fingerprint sign-in when supported by the device/browser AND
- *   enrolled & enabled for the selected user.
- * - Falls back cleanly to PIN sign-in on unavailability, cancellation, or failure.
- * - Provides a clearly labeled prototype simulation ONLY when real platform biometrics
- *   are unavailable on the device/browser.
+ * - Supports automatic launch when the sign-in screen opens (one-shot only; never reopens
+ *   repeatedly on cancel or failure) and detects when a browser blocks automatic launch
+ *   without a user gesture so SightPay can explain the limitation aloud and focus PIN entry.
+ * - Uses AbortController so entering a PIN immediately cancels any pending biometric request.
  */
 
 window.SightPayBiometric = (function () {
@@ -18,6 +17,9 @@ window.SightPayBiometric = (function () {
     platformAvailable: false,
     checked: false,
   };
+
+  let activeAbortController = null;
+  let inFlight = false;
 
   function b64urlToBuffer(b64url) {
     const pad = "=".repeat((4 - (b64url.length % 4)) % 4);
@@ -46,6 +48,16 @@ window.SightPayBiometric = (function () {
     if (/Windows/i.test(ua)) return "Windows Hello Biometric";
     if (/Mac/i.test(ua)) return "macOS Touch ID";
     return "Device Platform Authenticator";
+  }
+
+  function cancelPendingPrompt() {
+    if (activeAbortController) {
+      try {
+        activeAbortController.abort();
+      } catch (_err) {}
+      activeAbortController = null;
+    }
+    inFlight = false;
   }
 
   async function checkSupport() {
@@ -147,16 +159,22 @@ window.SightPayBiometric = (function () {
       return {
         ok: false,
         code: "failed",
-        error: "Device biometric setup failed. Ensure screen lock and fingerprint are set up in your device settings.",
+        error: "Device biometric setup failed. Ensure screen lock and fingerprint are enabled in device settings.",
       };
     }
   }
 
   /**
    * Sign in using the real OS/device platform biometric prompt (WebAuthn assertion).
+   * Supports `isAutoLaunch: true` to cleanly distinguish browser auto-prompt blocks
+   * from user cancellation without ever looping.
    */
-  async function signInWithPlatformBiometric(username) {
+  async function signInWithPlatformBiometric(username, { isAutoLaunch = false } = {}) {
     const API = window.SightPayAPI;
+    if (inFlight) {
+      return { ok: false, code: "in_flight", error: "Biometric prompt is already open." };
+    }
+
     if (!support.platformAvailable) {
       return {
         ok: false,
@@ -166,15 +184,17 @@ window.SightPayBiometric = (function () {
       };
     }
 
+    inFlight = true;
     const optRes = await API.biometricAuthOptions(username);
     if (!optRes.ok) {
+      inFlight = false;
       return {
         ok: false,
         status: optRes.status,
         code: optRes.data.code || "not_ready",
         error:
           optRes.data.error ||
-          "Fingerprint sign-in is not available for this account. Please use your PIN below.",
+          "Fingerprint sign-in is not available for this account. Please enter your 4-digit PIN below.",
       };
     }
 
@@ -188,13 +208,21 @@ window.SightPayBiometric = (function () {
       })),
     };
 
+    const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+    activeAbortController = controller;
+    const startedAt = Date.now();
+
     try {
-      const assertion = await navigator.credentials.get({ publicKey });
+      const getArgs = controller ? { publicKey, signal: controller.signal } : { publicKey };
+      const assertion = await navigator.credentials.get(getArgs);
+      activeAbortController = null;
+      inFlight = false;
+
       if (!assertion || !assertion.response) {
         return {
           ok: false,
           code: "cancelled",
-          error: "Fingerprint sign-in was cancelled. Enter your 4-digit PIN using the keypad below.",
+          error: "Fingerprint sign-in was cancelled. Tap 'Sign in with fingerprint' to retry, or enter your 4-digit PIN below.",
         };
       }
 
@@ -213,26 +241,46 @@ window.SightPayBiometric = (function () {
           code: verifyRes.data.code || "failed",
           error:
             verifyRes.data.error ||
-            "Fingerprint verification failed. Please enter your 4-digit PIN using the keypad below.",
+            "Fingerprint verification failed. You can retry fingerprint sign-in or enter your 4-digit PIN below.",
         };
       }
 
       return { ok: true, data: verifyRes.data };
     } catch (err) {
+      const elapsedMs = Date.now() - startedAt;
+      const wasAbortedByApp = Boolean(controller && controller.signal && controller.signal.aborted);
+      activeAbortController = null;
+      inFlight = false;
+
+      if (wasAbortedByApp) {
+        return { ok: false, code: "aborted_by_app", error: "" };
+      }
+
       const name = (err && err.name) || "";
+      // Distinguish browser blocking automatic prompt (no user gesture) from human cancellation
+      if (isAutoLaunch && (name === "NotAllowedError" || name === "SecurityError") && elapsedMs < 400) {
+        return {
+          ok: false,
+          code: "auto_launch_blocked",
+          error:
+            "This browser cannot open the fingerprint prompt automatically without a tap. Tap 'Sign in with fingerprint' to start it, or enter your 4-digit PIN below.",
+        };
+      }
+
       if (name === "NotAllowedError" || name === "AbortError") {
         return {
           ok: false,
           code: "cancelled",
           error:
-            "Fingerprint sign-in was cancelled or timed out. Try again or enter your 4-digit PIN below.",
+            "Fingerprint sign-in was cancelled. Tap 'Sign in with fingerprint' to retry, or enter your 4-digit PIN below.",
         };
       }
+
       return {
         ok: false,
         code: "failed",
         error:
-          "Device fingerprint verification could not complete. Please enter your 4-digit PIN below.",
+          "Device fingerprint verification failed. Tap 'Sign in with fingerprint' to retry, or enter your 4-digit PIN below.",
       };
     }
   }
@@ -256,6 +304,8 @@ window.SightPayBiometric = (function () {
   return {
     support,
     checkSupport,
+    cancelPendingPrompt,
+    isPromptActive: () => inFlight,
     enrollOnDevice,
     signInWithPlatformBiometric,
     simulateBiometric,

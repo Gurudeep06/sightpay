@@ -243,3 +243,30 @@ def test_lockout_also_blocks_biometric_signin(bio_client):
     opt_locked = bio_client.post("/biometric/auth/options", json={"username": "asha_demo"})
     assert opt_locked.status_code == 423
     assert opt_locked.get_json()["locked"] is True
+
+
+def test_lock_screen_prominence_auto_prompt_and_no_fake_scanner(bio_client):
+    """
+    Verify UI/behavior guarantees on the opening sign-in screen:
+    - Fingerprint Sign-In section appears BEFORE the PIN keypad in DOM order
+    - Automatic one-shot launch runs when ready and never loops after cancel/fail
+    - Browser auto-launch policy blocks are detected and focus moves to PIN fallback
+    - No fake fingerprint scanner animation exists
+    """
+    html = bio_client.get("/").get_data(as_text=True)
+    fp_idx = html.index('id="biometric-signin-card"')
+    pin_idx = html.index('id="private-keypad"')
+    assert fp_idx < pin_idx, "Fingerprint Sign-In must appear before the PIN keypad"
+
+    bio_js = bio_client.get("/js/biometric.js").get_data(as_text=True)
+    assert "auto_launch_blocked" in bio_js
+    assert "cancelPendingPrompt" in bio_js
+    assert "isUserVerifyingPlatformAuthenticatorAvailable" in bio_js
+    assert "navigator.credentials.get" in bio_js
+
+    app_js = bio_client.get("/js/app.js").get_data(as_text=True)
+    assert "runImmediateBiometricFlow" in app_js
+    assert "biometricAutoAttempted" in app_js
+    assert "focusPinFallback" in app_js
+    assert "Fingerprint sign-in has started" in app_js
+

@@ -27,6 +27,7 @@
     user: null,
     demoUsers: [],
     biometricEnrolled: false,
+    biometricAutoAttempted: false,
     activeTab: "home",
     contacts: [],
     bills: [],
@@ -162,6 +163,23 @@
     return state.demoUsers.find((u) => u.username === uname) || null;
   }
 
+  function focusPinFallback() {
+    const pinBanner = $("pin-voice-banner");
+    if (pinBanner) {
+      pinBanner.focus();
+      return;
+    }
+    const firstKey = document.querySelector("#private-keypad button[data-digit='1']");
+    if (firstKey) firstKey.focus();
+  }
+
+  function setFingerprintButtonCopy(labelText, subText) {
+    const lbl = $("fp-btn-label");
+    const sub = $("fp-btn-sub");
+    if (lbl && labelText) lbl.textContent = labelText;
+    if (sub && subText) sub.textContent = subText;
+  }
+
   function refreshLockBiometricUI() {
     const realBtn = $("btn-fingerprint-signin");
     const simBlock = $("biometric-sim-block");
@@ -186,13 +204,17 @@
         realBtn.classList.remove("hidden");
         badge.textContent = "Device Biometric Ready";
         badge.classList.add("bio-ready");
+        setFingerprintButtonCopy(
+          "Sign in with fingerprint",
+          "Uses your device’s built-in fingerprint sensor"
+        );
         note.textContent =
-          "Primary quick sign-in active via your device’s built-in biometric prompt. Your 4-digit PIN keypad below is always available as a fallback.";
+          "Fingerprint sign-in is ready using your device’s built-in biometric sensor. Your 4-digit PIN keypad below is always available as a fallback.";
       } else {
         realBtn.classList.add("hidden");
-        badge.textContent = "Not Yet Enabled";
+        badge.textContent = "Not Yet Enrolled";
         note.textContent =
-          `Fingerprint sign-in is supported on this device, but not yet enabled for ${userLabel}. Sign in with your 4-digit PIN below, then enable Fingerprint Sign-In in More Options.`;
+          `Fingerprint sign-in is supported on this device, but not yet enrolled for ${userLabel}. Enter your 4-digit PIN below, then enable Fingerprint Sign-In in More Options.`;
       }
     } else {
       realBtn.classList.add("hidden");
@@ -200,8 +222,40 @@
       badge.textContent = "Prototype Simulation";
       badge.classList.add("bio-sim");
       note.textContent =
-        "Real platform fingerprint sign-in is unavailable on this browser/device. You can test the clearly labeled Demo Simulation above (not real fingerprint verification), or sign in with your 4-digit PIN below.";
+        "Automatic device fingerprint sign-in is unavailable on this browser or device. Enter your 4-digit PIN below, or try the clearly labeled Demo Simulation above (not real fingerprint verification).";
     }
+  }
+
+  /**
+   * Automatically starts the OS biometric prompt ONCE as soon as the sign-in screen is ready
+   * when supported & enrolled. Never repeatedly reopens after cancellation or failure.
+   */
+  async function runImmediateBiometricFlow() {
+    if (state.authenticated || state.biometricAutoAttempted || !Biometric || !Biometric.support.checked) {
+      return;
+    }
+    state.biometricAutoAttempted = true;
+
+    const selected = getSelectedDemoUserObj();
+    const isEnrolled = Boolean(selected && selected.biometric_enabled);
+
+    if (Biometric.support.platformAvailable && isEnrolled) {
+      await handleRealFingerprintSignIn({ isAutoLaunch: true });
+      return;
+    }
+
+    if (Biometric.support.platformAvailable && !isEnrolled) {
+      Voice.speakStartupPrompt(
+        "SightPay ready. Fingerprint sign-in is not yet enrolled for this account. Enter your 4-digit PIN below. Touch any number to hear it, and hold to select."
+      );
+      focusPinFallback();
+      return;
+    }
+
+    Voice.speakStartupPrompt(
+      "SightPay ready. Automatic device fingerprint sign-in is not available on this browser or device. Enter your 4-digit PIN below. Touch any number to hear it, and hold to select."
+    );
+    focusPinFallback();
   }
 
   function refreshSettingsBiometricUI() {
@@ -235,26 +289,47 @@
     }
   }
 
-  async function handleRealFingerprintSignIn() {
+  async function handleRealFingerprintSignIn({ isAutoLaunch = false } = {}) {
     showLockFeedback("");
     const username = $("select-demo-user").value;
     const btn = $("btn-fingerprint-signin");
+    const note = $("biometric-status-note");
     if (btn) btn.disabled = true;
 
-    Feedback.keyPress();
-    Voice.speak(
-      "Opening your device fingerprint prompt. Your PIN keypad remains available below.",
-      { updateStatusBar: false, saveAsLast: false }
+    const startMsg =
+      "Fingerprint sign-in has started. Place your finger on your device's fingerprint sensor now, or enter your 4-digit PIN using the keypad below.";
+    if (note) note.textContent = startMsg;
+    setFingerprintButtonCopy(
+      "Waiting for device fingerprint…",
+      "Place your finger on your device’s sensor (or enter PIN below)"
     );
 
-    const res = await Biometric.signInWithPlatformBiometric(username);
+    Feedback.keyPress();
+    if (isAutoLaunch) {
+      Voice.speakStartupPrompt(startMsg);
+    } else {
+      Voice.speak(startMsg, { updateStatusBar: false, saveAsLast: false, assertive: true });
+    }
+
+    const res = await Biometric.signInWithPlatformBiometric(username, { isAutoLaunch });
     if (btn) btn.disabled = false;
 
+    if (res.code === "aborted_by_app") {
+      return;
+    }
+
     if (!res.ok) {
+      // Do NOT reopen automatically — let user choose Retry or PIN fallback!
+      setFingerprintButtonCopy(
+        "Retry Sign in with fingerprint",
+        "Tap to try your device fingerprint sensor again, or enter PIN below"
+      );
       Feedback.error();
       const msg = res.error || "Fingerprint sign-in failed. Please enter your 4-digit PIN below.";
+      if (note) note.textContent = msg;
       showLockFeedback(msg, true);
       Voice.speak(msg, { updateStatusBar: false, assertive: true });
+      focusPinFallback();
       return;
     }
 
@@ -267,6 +342,7 @@
   async function handleSimulatedBiometricSignIn(outcome = "success") {
     showLockFeedback("");
     const username = $("select-demo-user").value;
+    const note = $("biometric-status-note");
     Feedback.keyPress();
 
     const res = await Biometric.simulateBiometric(username, outcome);
@@ -275,8 +351,10 @@
       const msg =
         res.error ||
         "Simulated biometric check did not succeed. Please enter your 4-digit PIN below.";
+      if (note) note.textContent = msg;
       showLockFeedback(msg, true);
       Voice.speak(msg, { updateStatusBar: false, assertive: true });
+      focusPinFallback();
       return;
     }
 
@@ -325,6 +403,7 @@
 
   // --- Locked / Unlocked Transitions ---
   function setLockedView(announceText = null) {
+    if (Biometric && Biometric.cancelPendingPrompt) Biometric.cancelPendingPrompt();
     cancelPendingConfirmation(false);
     QRScanner.stopCamera();
     QRScanner.stopPracticeSim();
@@ -1346,6 +1425,7 @@
 
   // --- PIN Submit (Login OR Set Custom PIN) ---
   async function handlePinSubmit(isCustomSetup = false) {
+    if (Biometric && Biometric.cancelPendingPrompt) Biometric.cancelPendingPrompt();
     showLockFeedback("");
     const username = $("select-demo-user").value;
     if (Keypad.getLength() < 4) {
@@ -1410,7 +1490,7 @@
     }
 
     const fpSignInBtn = $("btn-fingerprint-signin");
-    if (fpSignInBtn) fpSignInBtn.addEventListener("click", handleRealFingerprintSignIn);
+    if (fpSignInBtn) fpSignInBtn.addEventListener("click", () => handleRealFingerprintSignIn({ isAutoLaunch: false }));
 
     const fpSimBtn = $("btn-fingerprint-sim");
     if (fpSimBtn) fpSimBtn.addEventListener("click", () => handleSimulatedBiometricSignIn("success"));
@@ -1431,6 +1511,7 @@
     if (settingsDisableBio) settingsDisableBio.addEventListener("click", handleDisableFingerprint);
 
     $("select-demo-user").addEventListener("change", () => {
+      if (Biometric && Biometric.cancelPendingPrompt) Biometric.cancelPendingPrompt();
       Keypad.clear(true);
       showLockFeedback("");
       refreshLockBiometricUI();
@@ -1630,11 +1711,8 @@
 
     Keypad.init((isCustomMode) => handlePinSubmit(isCustomMode));
 
-    // Show PIN lock screen & speak startup instructions IMMEDIATELY before network calls!
+    // Show sign-in screen immediately (biometric auto-start runs as soon as checkSupport + session finish)
     setLockedView();
-    Voice.speakStartupPrompt(
-      "SightPay ready. Touch any number to hear it, and hold to enter your 4-digit PIN."
-    );
 
     Gestures.init({
       canWake: () => state.authenticated,
@@ -1708,6 +1786,8 @@
     }
 
     refreshLockBiometricUI();
+    state.biometricAutoAttempted = false;
+    await runImmediateBiometricFlow();
 
     // Re-lock automatically if user leaves/minimizes the installed mobile app (>5s avoids locking during quick mic/camera OS permission popups)
     let hiddenAt = 0;
@@ -1719,7 +1799,9 @@
         hiddenAt = 0;
         if (awayMs >= 5000) {
           API.logout().catch(() => {});
-          setLockedView("SightPay locked for your security. Please enter your PIN to continue.");
+          setLockedView();
+          state.biometricAutoAttempted = false;
+          runImmediateBiometricFlow();
         }
       }
     });

@@ -68,37 +68,14 @@
         </div>
         <div>
           <h1 id="lock-title" class="brand-name">SightPay</h1>
-          <p id="lock-subtitle" class="brand-tagline">Touch any number to hear • Long-press to select</p>
+          <p id="lock-subtitle" class="brand-tagline">Fingerprint sign-in first • Accessible PIN fallback below</p>
         </div>
       </div>
 
-      <!-- Account selector -->
-      <div class="lock-profile-bar">
-        <label for="select-demo-user" class="sr-only">Select banking profile</label>
-        <select id="select-demo-user" class="profile-select" aria-label="Select banking profile">
-          <option value="asha_demo">Asha Rao • asha.rao@sightpay</option>
-          <option value="rohan_demo">Rohan Kulkarni • rohan.k@sightpay</option>
-        </select>
-        <button
-          type="button"
-          id="btn-toggle-pin-mode"
-          class="pill-toggle"
-          aria-pressed="false"
-        >
-          Set Custom PIN
-        </button>
-      </div>
-
-      <!-- Dynamic Clickable Voice Instruction Pill (tapping immediately speaks sign-in guide on mobile) -->
-      <button type="button" id="pin-voice-banner" class="voice-pill voice-pill-btn" aria-live="polite">
-        <span class="voice-pill-dot" aria-hidden="true"></span>
-        <span id="pin-voice-text">Tap here to hear sign-in instructions • Fingerprint quick sign-in or 4-digit PIN below.</span>
-      </button>
-
-      <!-- PRIMARY QUICK SIGN-IN: FINGERPRINT / PLATFORM BIOMETRIC (PIN keypad always stays available below) -->
-      <section id="biometric-signin-card" class="biometric-card" aria-labelledby="biometric-card-heading">
+      <!-- FIRST & MOST PROMINENT ACTION: FINGERPRINT SIGN-IN (PIN keypad always stays available below) -->
+      <section id="biometric-signin-card" class="biometric-card biometric-hero" aria-labelledby="biometric-card-heading">
         <div class="biometric-card-head">
-          <h2 id="biometric-card-heading" class="biometric-title">Quick Biometric Sign-In</h2>
+          <h2 id="biometric-card-heading" class="biometric-title">Sign In with Fingerprint</h2>
           <span id="biometric-mode-badge" class="bio-badge">Checking device…</span>
         </div>
 
@@ -106,21 +83,21 @@
         <button
           type="button"
           id="btn-fingerprint-signin"
-          class="btn-fingerprint hidden"
-          aria-label="Sign in with fingerprint using your device biometric prompt"
+          class="btn-fingerprint btn-fingerprint-prominent hidden"
+          aria-label="Sign in with fingerprint using your device biometric sensor"
         >
           <span class="fp-icon" aria-hidden="true">
-            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M12 11c0 3.517-1.009 6.799-2.753 9.571m-3.44-2.04.054-.09A13.916 13.916 0 0 0 8 11a4 4 0 1 1 8 0c0 1.017-.07 2.019-.203 3m-2.118 6.844A21.88 21.88 0 0 0 15.171 17m3.839 1.132c.645-2.266.99-4.659.99-7.132A8 8 0 0 0 8 4.07M3 15.364c.64-1.319 1-2.8 1-4.364 0-1.457.39-2.823 1.07-4"/>
             </svg>
           </span>
           <span class="fp-copy">
-            <span class="fp-label">Sign in with fingerprint</span>
-            <span class="fp-sub">Uses your device’s built-in biometric prompt</span>
+            <span id="fp-btn-label" class="fp-label">Sign in with fingerprint</span>
+            <span id="fp-btn-sub" class="fp-sub">Uses your device’s built-in fingerprint sensor</span>
           </span>
         </button>
 
-        <!-- Shown ONLY when device/browser lacks a real platform biometric prompt (Clearly labeled Prototype Simulation!) -->
+        <!-- Shown ONLY when device/browser lacks a real platform biometric prompt (Clearly labeled Prototype Simulation; NO fake scanner animation) -->
         <div id="biometric-sim-block" class="bio-sim-block hidden">
           <button
             type="button"
@@ -145,13 +122,36 @@
         </div>
 
         <p id="biometric-status-note" class="bio-note" role="status" aria-live="polite">
-          Checking device biometric support… Your PIN keypad below is always available.
+          Checking device fingerprint support… Your 4-digit PIN keypad below is ready anytime.
         </p>
       </section>
 
-      <div class="pin-fallback-divider" role="separator">
-        <span>OR ENTER 4-DIGIT PIN (FALLBACK)</span>
+      <!-- Account selector -->
+      <div class="lock-profile-bar">
+        <label for="select-demo-user" class="sr-only">Select banking profile</label>
+        <select id="select-demo-user" class="profile-select" aria-label="Select banking profile">
+          <option value="asha_demo">Asha Rao • asha.rao@sightpay</option>
+          <option value="rohan_demo">Rohan Kulkarni • rohan.k@sightpay</option>
+        </select>
+        <button
+          type="button"
+          id="btn-toggle-pin-mode"
+          class="pill-toggle"
+          aria-pressed="false"
+        >
+          Set Custom PIN
+        </button>
       </div>
+
+      <div id="pin-fallback-anchor" class="pin-fallback-divider" role="separator" tabindex="-1">
+        <span>OR ENTER 4-DIGIT PIN (ACCESSIBLE FALLBACK)</span>
+      </div>
+
+      <!-- Dynamic Clickable Voice Instruction Pill -->
+      <button type="button" id="pin-voice-banner" class="voice-pill voice-pill-btn" aria-live="polite">
+        <span class="voice-pill-dot" aria-hidden="true"></span>
+        <span id="pin-voice-text">Touch any number below to hear it, and hold to select your 4-digit PIN.</span>
+      </button>
 
       <!-- Masked 4-Digit PIN Dots -->
       <div class="pin-indicator-block">
@@ -774,15 +774,15 @@
   </div>
 
   <!-- Vanilla JS Modules -->
-  <script src="/js/api.js?v=8"></script>
-  <script src="/js/feedback.js?v=8"></script>
-  <script src="/js/voice.js?v=8"></script>
-  <script src="/js/intent.js?v=8"></script>
-  <script src="/js/gestures.js?v=8"></script>
-  <script src="/js/keypad.js?v=8"></script>
-  <script src="/js/biometric.js?v=8"></script>
-  <script src="/js/qrscanner.js?v=8"></script>
-  <script src="/js/pwa.js?v=8"></script>
-  <script src="/js/app.js?v=8"></script>
+  <script src="/js/api.js?v=9"></script>
+  <script src="/js/feedback.js?v=9"></script>
+  <script src="/js/voice.js?v=9"></script>
+  <script src="/js/intent.js?v=9"></script>
+  <script src="/js/gestures.js?v=9"></script>
+  <script src="/js/keypad.js?v=9"></script>
+  <script src="/js/biometric.js?v=9"></script>
+  <script src="/js/qrscanner.js?v=9"></script>
+  <script src="/js/pwa.js?v=9"></script>
+  <script src="/js/app.js?v=9"></script>
 </body>
 </html>
