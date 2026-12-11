@@ -424,6 +424,25 @@
               <span class="tile-title">Last Activity</span>
               <span class="tile-sub">Full Txn Details</span>
             </button>
+
+            <button
+              type="button"
+              class="action-tile action-tile-wide"
+              id="tile-count-cash"
+              aria-label="Count Cash — open camera to count Indian rupee notes locally"
+            >
+              <span class="tile-icon icon-emerald" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="2" y="6" width="20" height="12" rx="2"/>
+                  <circle cx="12" cy="12" r="2.5"/>
+                  <path d="M6 12h.01M18 12h.01"/>
+                </svg>
+              </span>
+              <span class="tile-wide-copy">
+                <span class="tile-title">Count Cash</span>
+                <span class="tile-sub">Separate camera • Identify &amp; count Indian rupee notes (say “Open camera” or “Count cash”)</span>
+              </span>
+            </button>
           </div>
 
           <!-- People on UPI Quick Row -->
@@ -625,6 +644,77 @@
           </div>
         </section>
 
+        <!-- ================= SEPARATE VIEW: CASH COUNTING CAMERA ================= -->
+        <section id="tab-cash" class="tab-panel hidden" aria-labelledby="cash-counter-heading">
+          <div class="cash-card">
+            <div class="section-head">
+              <h2 id="cash-counter-heading">Count Cash Camera</h2>
+              <span class="badge-emerald">Local On-Device Only</span>
+            </div>
+
+            <p id="cash-guide-text" class="cash-guide">
+              Place Indian rupee notes flat, side by side, fully visible, and not overlapping on a plain surface. Capture one photo to count notes without double-counting.
+            </p>
+
+            <div class="cash-viewfinder" aria-label="Cash counting camera preview">
+              <video id="cash-video" class="qr-video hidden" playsinline muted autoplay></video>
+              <canvas id="cash-capture-canvas" class="hidden" aria-hidden="true"></canvas>
+              <div id="cash-status-text" class="qr-hud-pill" role="status" aria-live="polite">
+                Cash counting camera ready. Place notes flat, side by side, and select Capture and Count.
+              </div>
+            </div>
+
+            <div class="cash-primary-actions">
+              <button
+                type="button"
+                id="btn-cash-capture"
+                class="btn btn-primary btn-full cash-capture-btn"
+                aria-label="Capture one photo and count visible Indian rupee notes"
+              >
+                Capture &amp; Count Notes
+              </button>
+              <button
+                type="button"
+                id="btn-cash-retry-camera"
+                class="btn btn-outline-sm hidden"
+              >
+                Retry Camera
+              </button>
+            </div>
+
+            <!-- High-Contrast Large-Text Result Display -->
+            <div
+              id="cash-result-panel"
+              class="cash-result-box hidden"
+              role="region"
+              aria-live="assertive"
+              aria-labelledby="cash-result-heading"
+              tabindex="-1"
+            >
+              <h3 id="cash-result-heading" class="cash-result-label">Count Result</h3>
+              <div id="cash-total-display" class="cash-total-big"></div>
+              <ul id="cash-breakdown-list" class="cash-breakdown-list"></ul>
+            </div>
+
+            <!-- Accessible Result & Navigation Controls -->
+            <div class="cash-controls-grid" role="group" aria-label="Cash counting controls">
+              <button type="button" id="btn-cash-repeat" class="btn btn-ghost" disabled>
+                Repeat result
+              </button>
+              <button type="button" id="btn-cash-scan-again" class="btn btn-emerald">
+                Scan again
+              </button>
+              <button type="button" id="btn-cash-return-home" class="btn btn-ghost btn-full cash-return-btn">
+                Return home
+              </button>
+            </div>
+
+            <p class="cash-disclaimer" role="note">
+              <strong>Privacy &amp; Accuracy Notice:</strong> Images are processed locally on your device and are never saved or uploaded. Camera image recognition can make mistakes—always verify note counts and totals. This tool is separate from banking and never initiates transfers or payments.
+            </p>
+          </div>
+        </section>
+
         <!-- ================= TAB 5: SETTINGS & ACCESSIBILITY ================= -->
         <section id="tab-settings" class="tab-panel hidden" aria-label="Settings and Accessibility">
           <div class="settings-card">
@@ -783,15 +873,16 @@
   </div>
 
   <!-- Vanilla JS Modules -->
-  <script src="/js/api.js?v=10"></script>
-  <script src="/js/feedback.js?v=10"></script>
-  <script src="/js/voice.js?v=10"></script>
-  <script src="/js/intent.js?v=10"></script>
-  <script src="/js/gestures.js?v=10"></script>
-  <script src="/js/keypad.js?v=10"></script>
-  <script src="/js/biometric.js?v=10"></script>
-  <script src="/js/qrscanner.js?v=10"></script>
-  <script src="/js/pwa.js?v=10"></script>
-  <script src="/js/app.js?v=10"></script>
+  <script src="/js/api.js?v=11"></script>
+  <script src="/js/feedback.js?v=11"></script>
+  <script src="/js/voice.js?v=11"></script>
+  <script src="/js/intent.js?v=11"></script>
+  <script src="/js/gestures.js?v=11"></script>
+  <script src="/js/keypad.js?v=11"></script>
+  <script src="/js/biometric.js?v=11"></script>
+  <script src="/js/qrscanner.js?v=11"></script>
+  <script src="/js/cashcounter.js?v=11"></script>
+  <script src="/js/pwa.js?v=11"></script>
+  <script src="/js/app.js?v=11"></script>
 </body>
 </html>

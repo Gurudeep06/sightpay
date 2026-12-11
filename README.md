@@ -26,6 +26,10 @@
 6. **Voice-Guided Camera UPI QR Scanner:**
    - Say **"Turn on camera to scan any UPI"** or **"Scan QR"** → switches to the camera (`getUserMedia` + native `BarcodeDetector`) and speaks real-time spatial guidance (*"QR spotted on the left. Move camera slightly left"*, *"Tilt slightly up"*, *"Move closer"*).
    - Once centered, automatically decodes the UPI QR and opens the UPI payment screen. Includes a **Guided QR Practice Mode** for testing without a physical QR code or webcam.
+7. **Separate Local Cash Counting Camera ("Count Cash"):**
+   - Accessible from the **Count Cash** option on Home or by saying **"Open camera"**, **"Count cash"**, or **"Count my notes"** (announces *"Cash counting camera opened."*).
+   - Strictly separate from banking, transfers, bills, PIN, and fingerprint sign-in. Requests camera access only when opened.
+   - Captures **one single photo** locally on-device (never saved or uploaded; never counts across live frames), checks lighting/sharpness/framing/overlap strictly without guessing, and announces & displays counts and total in large high-contrast text with **Repeat result**, **Scan again**, and **Return home** controls. Always reminds users that image recognition can make mistakes and should be double-checked.
 
 ---
 

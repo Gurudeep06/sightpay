@@ -19,6 +19,7 @@
   const Keypad = window.SightPayKeypad;
   const Biometric = window.SightPayBiometric;
   const QRScanner = window.SightPayQRScanner;
+  const CashCounter = window.SightPayCashCounter;
 
   const $ = (id) => document.getElementById(id);
 
@@ -100,12 +101,15 @@
 
   // --- Tab Navigation ---
   function switchTab(tabName) {
-    const valid = ["home", "pay", "scan", "history", "settings"];
+    const valid = ["home", "pay", "scan", "history", "settings", "cash"];
     if (!valid.includes(tabName)) return;
 
     if (state.activeTab === "scan" && tabName !== "scan") {
       QRScanner.stopCamera();
       QRScanner.stopPracticeSim();
+    }
+    if (state.activeTab === "cash" && tabName !== "cash" && CashCounter) {
+      CashCounter.close();
     }
 
     state.activeTab = tabName;
@@ -526,6 +530,7 @@
     cancelPendingConfirmation(false);
     QRScanner.stopCamera();
     QRScanner.stopPracticeSim();
+    if (CashCounter) CashCounter.close();
     state.authenticated = false;
     state.user = null;
     state.dialogMode = "idle";
@@ -1153,6 +1158,14 @@
     await QRScanner.startCamera();
   }
 
+  async function handleOpenCashCounter() {
+    if (!CashCounter) return;
+    closeReceiptModal();
+    switchTab("cash");
+    Feedback.success();
+    await CashCounter.open();
+  }
+
   async function handleHelpMe() {
     const res = await API.createAlert("help_me", "User triggered 'Help me' voice command");
     if (!res.ok) {
@@ -1456,6 +1469,9 @@
         closeReceiptModal();
         await handleOpenCameraQr();
         break;
+      case "count_cash":
+        await handleOpenCashCounter();
+        break;
       case "pay_electricity_bill":
         closeReceiptModal();
         await initiateBillPayment("electricity");
@@ -1709,6 +1725,8 @@
     $("tile-balance").addEventListener("click", handleCheckBalance);
     $("tile-history").addEventListener("click", handleHistory);
     $("tile-scan-qr").addEventListener("click", handleOpenCameraQr);
+    const tileCash = $("tile-count-cash");
+    if (tileCash) tileCash.addEventListener("click", handleOpenCashCounter);
     $("tile-pay-friend").addEventListener("click", () => {
       switchTab("pay");
       if (state.contacts.length && !state.selectedPayee) {
@@ -1873,6 +1891,18 @@
         }
       },
     });
+
+    if (CashCounter) {
+      CashCounter.init({
+        onReturnHome: () => {
+          switchTab("home");
+          Feedback.keyPress();
+          Voice.speak("Returned to Home screen.");
+          const homeTile = $("tile-count-cash");
+          if (homeTile) homeTile.focus();
+        },
+      });
+    }
 
     // Run platform biometric check + language config + session lock-reset in parallel
     const [, langRes, sessRes] = await Promise.all([

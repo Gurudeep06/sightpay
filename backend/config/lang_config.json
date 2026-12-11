@@ -258,6 +258,25 @@
         "fake qr"
       ]
     },
+    "count_cash": {
+      "priority": 95,
+      "phrases": [
+        "open camera",
+        "count cash",
+        "count my notes",
+        "count notes",
+        "count my cash",
+        "count rupees",
+        "count currency",
+        "cash counter",
+        "cash counting camera",
+        "नोट गिनो",
+        "पैसे गिनो",
+        "note gino",
+        "ನೋಟು ಎಣಿಸಿ",
+        "ಹಣ ಎಣಿಸಿ"
+      ]
+    },
     "scan_qr": {
       "priority": 94,
       "phrases": [
@@ -265,7 +284,6 @@
         "turn on camera to scan upi",
         "turn on camera to scan qr",
         "turn on camera",
-        "open camera",
         "switch to camera",
         "go to scan",
         "scan tab",

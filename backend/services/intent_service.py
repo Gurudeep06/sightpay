@@ -257,6 +257,11 @@ class IntentParser:
             matched = [m for m in matched if m[2] != "send_money"]
             matched_names.discard("send_money")
 
+        if "count_cash" in matched_names and "scan_qr" in matched_names:
+            # Keep "open camera" / "count cash" strictly separate from UPI QR scanning
+            matched = [m for m in matched if m[2] != "scan_qr"]
+            matched_names.discard("scan_qr")
+
         if "start_qr_practice" in matched_names and "scan_qr" in matched_names:
             matched = [m for m in matched if m[2] != "scan_qr"]
             matched_names.discard("scan_qr")
@@ -293,6 +298,7 @@ class IntentParser:
             "history",
             "pay_electricity_bill",
             "scan_qr",
+            "count_cash",
             "lock",
             "help_me",
         }

@@ -248,6 +248,7 @@ window.SightPayIntent = (function () {
     };
 
     suppress("help_me", "help");
+    suppress("count_cash", "scan_qr");
     suppress("pay_electricity_bill", "send_money");
     suppress("nav_pay", "send_money");
     suppress("start_qr_practice", "scan_qr");
@@ -268,6 +269,7 @@ window.SightPayIntent = (function () {
       "history",
       "pay_electricity_bill",
       "scan_qr",
+      "count_cash",
       "lock",
       "help_me",
     ];

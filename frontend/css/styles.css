@@ -1105,6 +1105,129 @@ body.high-contrast .btn-fingerprint {
   background: var(--bg-elevated);
 }
 
+.action-tile-wide {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.85rem;
+}
+
+.tile-wide-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+/* Separate Cash Counting Camera Screen (High-Contrast Accessible Results) */
+.cash-card {
+  padding: 1.05rem;
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  border: 1.5px solid var(--border-strong);
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.cash-guide {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--text-primary);
+  padding: 0.7rem 0.85rem;
+  border-radius: 12px;
+  background: var(--bg-shell);
+  border: 1px solid var(--border-subtle);
+}
+
+.cash-viewfinder {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: 18px;
+  background: #020617;
+  border: 2px solid var(--accent-emerald);
+  overflow: hidden;
+}
+
+.cash-primary-actions {
+  display: flex;
+  gap: 0.6rem;
+}
+
+.cash-capture-btn {
+  min-height: 58px;
+  font-size: 1.02rem;
+}
+
+.cash-result-box {
+  padding: 1.1rem 1rem;
+  border-radius: 16px;
+  background: #000000;
+  color: #ffffff;
+  border: 3px solid #ffe600;
+}
+
+.cash-result-label {
+  margin: 0 0 0.35rem;
+  font-size: 0.82rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #ffe600;
+}
+
+.cash-total-big {
+  font-size: 1.85rem;
+  font-weight: 900;
+  line-height: 1.2;
+  margin-bottom: 0.65rem;
+  color: #ffffff;
+}
+
+.cash-total-unclear {
+  color: #ffe600;
+  font-size: 1.35rem;
+}
+
+.cash-breakdown-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.cash-row-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.5rem 0.65rem;
+  border-radius: 10px;
+  background: #141414;
+  border: 1px solid #ffffff;
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.cash-controls-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
+}
+
+.cash-return-btn {
+  grid-column: 1 / -1;
+}
+
+.cash-disclaimer {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+
 .tile-icon {
   width: 42px;
   height: 42px;
