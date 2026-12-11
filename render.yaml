@@ -1,0 +1,21 @@
+# Render Blueprint for permanent, free 24/7 HTTPS hosting of SightPay Mobile PWA
+# Push this repo to GitHub -> Render.com -> New -> Blueprint -> Connect repo!
+services:
+  - type: web
+    name: sightpay-mobile
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn --workers 2 --threads 4 --bind 0.0.0.0:$PORT wsgi:app
+    healthCheckPath: /health
+    envVars:
+      - key: FLASK_ENV
+        value: production
+      - key: DB_BACKEND
+        value: sqlite
+      - key: SESSION_COOKIE_SECURE
+        value: "true"
+      - key: CONFIRMATION_TIMEOUT_SECONDS
+        value: "45"
+      - key: SECRET_KEY
+        generateValue: true

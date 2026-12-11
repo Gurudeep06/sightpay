@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b1120" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="SightPay" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+  <title>SightPay — Accessible Voice Banking</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <a class="skip-link" href="#app-shell">Skip to main app</a>
+
+  <!-- Screen Reader Live Regions -->
+  <div id="sr-polite" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+  <div id="sr-assertive" class="sr-only" aria-live="assertive" aria-atomic="true"></div>
+
+  <!-- SLIDE-DOWN BANKING PUSH NOTIFICATION (Incoming Money) -->
+  <button
+    type="button"
+    id="incoming-notification"
+    class="push-notification hidden"
+    aria-live="assertive"
+    aria-label="Incoming payment notification. Activate to open receipt details."
+  >
+    <span class="push-icon" aria-hidden="true">₹</span>
+    <span class="push-content">
+      <span id="push-title" class="push-title">Received ₹750 from Steve Mathew</span>
+      <span id="push-body" class="push-body">Tap to view full receipt &amp; hear details</span>
+    </span>
+    <span class="push-chevron" aria-hidden="true">›</span>
+  </button>
+
+  <!-- APP SHELL (Mobile-first neobank frame centered on desktop) -->
+  <div id="app-shell" class="app-shell" tabindex="-1">
+    <!-- Subtle Prototype Disclosure Strip -->
+    <div class="proto-strip" role="note">
+      <span class="proto-dot" aria-hidden="true"></span>
+      <span>SightPay Educational Prototype • Simulated UPI &amp; Banking Demo</span>
+    </div>
+
+    <!-- Mobile App Install Prompt Banner (shown automatically on Android Chrome / iOS Safari) -->
+    <div id="pwa-install-banner" class="install-banner hidden" role="region" aria-label="Install SightPay Mobile App">
+      <div>
+        <div class="install-title">Install SightPay Mobile App</div>
+        <div id="pwa-install-status" class="install-sub">Add SightPay to your phone home screen for fullscreen voice banking.</div>
+      </div>
+      <button type="button" id="btn-install-pwa" class="btn btn-emerald btn-sm">Install</button>
+    </div>
+
+    <!-- ================================================================ -->
+    <!-- SCREEN 1: BLIND-ACCESSIBLE PIN LOCK & CUSTOM PIN SETUP           -->
+    <!-- ================================================================ -->
+    <section id="view-locked" class="lock-screen" aria-labelledby="lock-title">
+      <div class="lock-brand">
+        <div class="brand-logo" aria-hidden="true">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/>
+            <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+            <line x1="12" y1="19" x2="12" y2="22"/>
+          </svg>
+        </div>
+        <div>
+          <h1 id="lock-title" class="brand-name">SightPay</h1>
+          <p id="lock-subtitle" class="brand-tagline">Touch any number to hear • Long-press to select</p>
+        </div>
+      </div>
+
+      <!-- Account selector -->
+      <div class="lock-profile-bar">
+        <label for="select-demo-user" class="sr-only">Select banking profile</label>
+        <select id="select-demo-user" class="profile-select" aria-label="Select banking profile">
+          <option value="asha_demo">Asha Rao • asha.rao@sightpay</option>
+          <option value="rohan_demo">Rohan Kulkarni • rohan.k@sightpay</option>
+        </select>
+        <button
+          type="button"
+          id="btn-toggle-pin-mode"
+          class="pill-toggle"
+          aria-pressed="false"
+        >
+          Set Custom PIN
+        </button>
+      </div>
+
+      <!-- Dynamic Clickable Voice Instruction Pill (tapping immediately speaks PIN guide on mobile) -->
+      <button type="button" id="pin-voice-banner" class="voice-pill voice-pill-btn" aria-live="polite">
+        <span class="voice-pill-dot" aria-hidden="true"></span>
+        <span id="pin-voice-text">Tap here to hear PIN instructions • Touch any number to hear it, hold to select.</span>
+      </button>
+
+      <!-- Masked 4-Digit PIN Dots -->
+      <div class="pin-indicator-block">
+        <div
+          id="pin-dots"
+          class="pin-dots-row"
+          role="img"
+          aria-label="0 of 4 PIN digits selected"
+        >
+          <span class="pin-dot" aria-hidden="true"></span>
+          <span class="pin-dot" aria-hidden="true"></span>
+          <span class="pin-dot" aria-hidden="true"></span>
+          <span class="pin-dot" aria-hidden="true"></span>
+        </div>
+        <p id="pin-count-caption" class="pin-caption">0 of 4 digits selected</p>
+      </div>
+
+      <p id="lock-error" class="inline-alert error hidden" role="alert" aria-live="assertive"></p>
+      <p id="lock-success" class="inline-alert success hidden" role="status" aria-live="polite"></p>
+
+      <!-- Touch-to-Announce & Long-Press-to-Select Numeric Keypad -->
+      <div id="private-keypad" class="tactile-keypad" role="group" aria-label="Accessible PIN keypad">
+        <button type="button" class="num-key" data-digit="1" aria-label="Number 1. Touch to hear, long press to select">
+          <span class="num-val">1</span>
+          <span class="num-hold-ring" aria-hidden="true"></span>
+        </button>
+        <button type="button" class="num-key" data-digit="2" aria-label="Number 2. Touch to hear, long press to select">
+          <span class="num-val">2</span>
+          <span class="num-hold-ring" aria-hidden="true"></span>
+        </button>
+        <button type="button" class="num-key" data-digit="3" aria-label="Number 3. Touch to hear, long press to select">
+          <span class="num-val">3</span>
+          <span class="num-hold-ring" aria-hidden="true"></span>
+        </button>
+        <button type="button" class="num-key" data-digit="4" aria-label="Number 4. Touch to hear, long press to select">
+          <span class="num-val">4</span>
+          <span class="num-hold-ring" aria-hidden="true"></span>
+        </button>
+        <button type="button" class="num-key" data-digit="5" aria-label="Number 5. Touch to hear, long press to select">
+          <span class="num-val">5</span>
+          <span class="num-hold-ring" aria-hidden="true"></span>
+        </button>
+        <button type="button" class="num-key" data-digit="6" aria-label="Number 6. Touch to hear, long press to select">
+          <span class="num-val">6</span>
+          <span class="num-hold-ring" aria-hidden="true"></span>
+        </button>
+        <button type="button" class="num-key" data-digit="7" aria-label="Number 7. Touch to hear, long press to select">
+          <span class="num-val">7</span>
+          <span class="num-hold-ring" aria-hidden="true"></span>
+        </button>
+        <button type="button" class="num-key" data-digit="8" aria-label="Number 8. Touch to hear, long press to select">
+          <span class="num-val">8</span>
+          <span class="num-hold-ring" aria-hidden="true"></span>
+        </button>
+        <button type="button" class="num-key" data-digit="9" aria-label="Number 9. Touch to hear, long press to select">
+          <span class="num-val">9</span>
+          <span class="num-hold-ring" aria-hidden="true"></span>
+        </button>
+        <button type="button" class="num-key key-util" id="key-clear" aria-label="Clear PIN">
+          <span class="num-val-sm">Clear</span>
+        </button>
+        <button type="button" class="num-key" data-digit="0" aria-label="Number 0. Touch to hear, long press to select">
+          <span class="num-val">0</span>
+          <span class="num-hold-ring" aria-hidden="true"></span>
+        </button>
+        <button type="button" class="num-key key-util" id="key-backspace" aria-label="Delete last digit">
+          <span class="num-val-sm">⌫</span>
+        </button>
+      </div>
+
+      <!-- Footer Helper Controls on Lock Screen -->
+      <div class="lock-footer">
+        <button type="button" id="btn-unlock" class="btn btn-primary btn-full">
+          Unlock SightPay
+        </button>
+        <div class="lock-footer-row">
+          <button type="button" id="btn-keypad-style" class="text-link-btn" aria-pressed="true">
+            Mode: Long-Press Select (Blind Mode)
+          </button>
+          <button type="button" id="btn-demo-quick" class="text-link-btn">
+            Quick Demo Login
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- SCREEN 2: UNLOCKED MODERN BANKING APP                            -->
+    <!-- ================================================================ -->
+    <div id="view-unlocked" class="bank-app hidden">
+      <!-- Top Banking Header -->
+      <header class="top-bar">
+        <div class="user-chip">
+          <div id="user-avatar" class="avatar-circle" aria-hidden="true">AR</div>
+          <div>
+            <div id="header-user-name" class="user-greeting">Asha Rao</div>
+            <div id="header-user-upi" class="user-upi">asha.rao@sightpay</div>
+          </div>
+        </div>
+        <div class="top-bar-actions">
+          <button
+            type="button"
+            id="btn-notif-bell"
+            class="icon-btn"
+            aria-label="Notifications and recent receipts"
+            title="Notifications"
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+              <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+            </svg>
+            <span id="notif-dot" class="notif-badge hidden" aria-hidden="true"></span>
+          </button>
+          <button
+            type="button"
+            id="btn-lock-app"
+            class="icon-btn"
+            aria-label="Lock SightPay immediately"
+            title="Lock App"
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+              <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- Simulated Safety Alert Banner -->
+      <section
+        id="safety-alert-banner"
+        class="safety-banner hidden"
+        role="alert"
+        aria-live="assertive"
+      >
+        <div class="safety-banner-copy">
+          <strong>DEMO SIMULATED TRUSTED-CONTACT ALERT</strong>
+          <p id="safety-alert-text"></p>
+        </div>
+        <button type="button" id="btn-dismiss-alert" class="btn btn-ghost-sm">Dismiss</button>
+      </section>
+
+      <!-- Live Voice Assistant Response Bar -->
+      <section class="assistant-bar" aria-label="Voice assistant readout">
+        <div class="assistant-status-row">
+          <span id="assistant-state-badge" class="assistant-badge">Assistant Ready</span>
+          <div class="assistant-mini-controls">
+            <button type="button" id="btn-repeat-top" class="mini-pill" aria-label="Repeat last spoken response">Repeat</button>
+            <button type="button" id="btn-toggle-cmd-input" class="mini-pill" aria-expanded="false">Type</button>
+          </div>
+        </div>
+        <p id="spoken-output" class="assistant-speech" role="status" aria-live="polite">
+          Say “Pay money to Steve”, “Check balance”, “History”, or “Turn on camera to scan any UPI”.
+        </p>
+        <p id="heard-transcript" class="assistant-heard hidden"></p>
+
+        <!-- Accessible Text Command Fallback (collapsible, also always keyboard accessible) -->
+        <form id="text-command-form" class="cmd-fallback hidden" aria-label="Type a voice command">
+          <label for="input-text-command" class="sr-only">Type a voice command</label>
+          <input
+            type="text"
+            id="input-text-command"
+            class="cmd-input"
+            placeholder="e.g. pay money to Steve, 500, check balance, scan QR"
+            autocomplete="off"
+          />
+          <button type="submit" class="btn btn-primary btn-sm">Send</button>
+        </form>
+      </section>
+
+      <!-- MAIN SCROLLABLE TAB CONTENT -->
+      <main class="tab-viewport">
+        <!-- ================= TAB 1: HOME ================= -->
+        <section id="tab-home" class="tab-panel" aria-label="Home overview">
+          <!-- Premium Banking Card Hero -->
+          <div class="bank-card-hero">
+            <div class="card-hero-top">
+              <div>
+                <div id="hero-bank-name" class="card-bank-name">SightPay National Bank</div>
+                <div id="hero-acct-num" class="card-acct-num">Savings •••• 1001</div>
+              </div>
+              <span class="upi-chip">UPI ACTIVE</span>
+            </div>
+
+            <div class="card-balance-row">
+              <div>
+                <div class="balance-label">Available Balance</div>
+                <div id="balance-amount" class="balance-value">₹12,450</div>
+              </div>
+              <button type="button" id="btn-speak-balance" class="speak-balance-btn" aria-label="Hear account balance">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+                  <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+                  <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+                </svg>
+                <span>Hear</span>
+              </button>
+            </div>
+
+            <div class="limit-track-wrap">
+              <div class="limit-labels">
+                <span id="daily-spent-label">Spent today: ₹0</span>
+                <span id="daily-limit-label">Daily limit: ₹5,000</span>
+              </div>
+              <div class="limit-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="daily-limit-bar">
+                <div class="limit-fill" id="daily-limit-fill" style="width: 0%;"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Gesture Activation Strip (True Mobile + Desktop Gestures) -->
+          <div class="gesture-card" id="gesture-pad">
+            <div class="gesture-copy">
+              <div class="gesture-title">Eyes-Free Mobile Gestures Active</div>
+              <div class="gesture-sub"><strong>2-Finger Tap anywhere</strong>, <strong>Shake phone</strong>, or <strong>Double-Tap</strong> to wake Voice Assistant (PC: ↓ ×2)</div>
+            </div>
+            <button type="button" id="btn-sim-vol-down" class="btn btn-outline-sm" title="Click twice quickly to wake Voice Assistant">
+              Vol −
+            </button>
+          </div>
+
+          <!-- 4 Primary Action Tiles -->
+          <div class="action-grid" role="group" aria-label="Quick banking actions">
+            <button type="button" class="action-tile" id="tile-pay-friend">
+              <span class="tile-icon icon-indigo" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+              </span>
+              <span class="tile-title">Pay Friend</span>
+              <span class="tile-sub">UPI &amp; Linked Bank</span>
+            </button>
+
+            <button type="button" class="action-tile" id="tile-scan-qr">
+              <span class="tile-icon icon-cyan" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><rect x="7" y="7" width="10" height="10" rx="1"/></svg>
+              </span>
+              <span class="tile-title">Scan UPI QR</span>
+              <span class="tile-sub">Voice-Guided Cam</span>
+            </button>
+
+            <button type="button" class="action-tile" id="tile-balance">
+              <span class="tile-icon icon-emerald" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+              </span>
+              <span class="tile-title">Check Balance</span>
+              <span class="tile-sub">Spoken Readout</span>
+            </button>
+
+            <button type="button" class="action-tile" id="tile-history">
+              <span class="tile-icon icon-amber" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+              </span>
+              <span class="tile-title">Last Activity</span>
+              <span class="tile-sub">Full Txn Details</span>
+            </button>
+          </div>
+
+          <!-- People on UPI Quick Row -->
+          <div class="section-block">
+            <div class="section-head">
+              <h2>People on UPI</h2>
+              <span class="section-hint">Say “Pay money to Steve”</span>
+            </div>
+            <div id="people-row" class="people-row" role="list"></div>
+          </div>
+
+          <!-- Simulate Incoming Money Notification Widget -->
+          <div class="incoming-demo-card">
+            <div class="section-head">
+              <h2>Incoming Money Notification</h2>
+              <span class="badge-emerald">Live Demo</span>
+            </div>
+            <p class="muted-copy">Test receiving money from a friend—triggers spoken alert, push notification, and clickable receipt.</p>
+            <div class="incoming-controls">
+              <select id="incoming-sender" class="field-select-sm" aria-label="Select sender">
+                <option value="Steve">Steve Mathew</option>
+                <option value="Ravi">Ravi Kumar</option>
+                <option value="Meera">Meera Nair</option>
+              </select>
+              <input type="number" id="incoming-amount" class="field-input-sm" value="750" min="1" step="1" aria-label="Incoming amount in rupees" />
+              <button type="button" id="btn-simulate-incoming" class="btn btn-emerald btn-sm">
+                Receive ₹
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================= TAB 2: PAY / UPI ================= -->
+        <section id="tab-pay" class="tab-panel hidden" aria-label="UPI Payment">
+          <!-- Active Recipient UPI & Linked Bank Card -->
+          <div id="upi-payee-card" class="upi-stage-card">
+            <div class="payee-header">
+              <div id="payee-avatar" class="avatar-lg" aria-hidden="true">SM</div>
+              <div class="payee-meta">
+                <div class="payee-name-row">
+                  <h2 id="payee-full-name">Select a Contact</h2>
+                  <span id="payee-verified-badge" class="verified-pill hidden">Verified UPI</span>
+                </div>
+                <div id="payee-upi-id" class="payee-upi">Tap a friend below or say “Pay money to Steve”</div>
+                <div id="payee-bank-pill" class="bank-pill hidden">
+                  <span class="bank-dot" aria-hidden="true"></span>
+                  <span id="payee-bank-text">Axis Bank •••• 4821</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Amount Input Area -->
+            <form id="upi-pay-form" class="upi-amount-form">
+              <label for="upi-amount-input" class="sr-only">Amount to pay in rupees</label>
+              <div class="amount-box">
+                <span class="rupee-sign" aria-hidden="true">₹</span>
+                <input
+                  type="number"
+                  id="upi-amount-input"
+                  class="amount-input"
+                  placeholder="0"
+                  min="1"
+                  step="0.01"
+                  inputmode="decimal"
+                />
+              </div>
+
+              <div class="quick-chips" role="group" aria-label="Quick amount presets">
+                <button type="button" class="chip-btn" data-amt="100">₹100</button>
+                <button type="button" class="chip-btn" data-amt="500">₹500</button>
+                <button type="button" class="chip-btn" data-amt="1000">₹1,000</button>
+                <button type="button" class="chip-btn" data-amt="2500">₹2,500</button>
+              </div>
+
+              <div class="pay-btn-row">
+                <button type="submit" id="btn-review-pay" class="btn btn-primary btn-full">
+                  Proceed to Confirm
+                </button>
+                <button type="button" id="btn-voice-amount" class="btn btn-outline-icon" aria-label="Speak payment amount">
+                  Mic
+                </button>
+              </div>
+            </form>
+
+            <!-- Inline Explicit Confirmation Sheet (20-second timeout) -->
+            <div id="confirmation-panel" class="confirm-sheet hidden" role="region" aria-live="assertive" tabindex="-1">
+              <div class="confirm-sheet-title">Confirm Payment</div>
+              <div id="confirm-extra-warning" class="extra-warn hidden" role="alert"></div>
+              <p id="confirm-details" class="confirm-summary"></p>
+              <p id="confirm-timer" class="confirm-countdown">Auto-cancels in 45 seconds</p>
+              <div class="confirm-btn-row">
+                <button type="button" id="btn-confirm-yes" class="btn btn-emerald btn-full">
+                  Yes, Send Now
+                </button>
+                <button type="button" id="btn-confirm-no" class="btn btn-ghost btn-full">
+                  Cancel
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Saved UPI Contacts with Linked Banks -->
+          <div class="section-block">
+            <div class="section-head">
+              <h2>Saved UPI Contacts</h2>
+            </div>
+            <div id="contacts-list" class="contact-card-list"></div>
+          </div>
+
+          <!-- Mock Utility Bills -->
+          <div class="section-block">
+            <div class="section-head">
+              <h2>Utility Bills (Mock)</h2>
+              <span class="section-hint">Say “Pay electricity bill”</span>
+            </div>
+            <div id="bills-list" class="contact-card-list"></div>
+          </div>
+        </section>
+
+        <!-- ================= TAB 3: CAMERA UPI QR SCANNER ================= -->
+        <section id="tab-scan" class="tab-panel hidden" aria-label="Voice-Guided Camera UPI QR Scanner">
+          <div class="scanner-card">
+            <div class="section-head">
+              <h2>Voice-Guided UPI QR Scanner</h2>
+              <span id="qr-engine-badge" class="badge-cyan">Camera Ready</span>
+            </div>
+            <p class="muted-copy">
+              SightPay accesses your camera and speaks live directions (left, right, up, down, closer) to help you center and scan any UPI QR code.
+            </p>
+
+            <!-- Live Camera & Virtual Practice Viewfinder -->
+            <div class="viewfinder-box" id="qr-viewfinder">
+              <video id="qr-video" class="qr-video hidden" playsinline muted autoplay></video>
+              <canvas id="qr-overlay" class="qr-overlay"></canvas>
+
+              <!-- Target Reticle -->
+              <div class="reticle-frame" aria-hidden="true">
+                <span class="corner tl"></span>
+                <span class="corner tr"></span>
+                <span class="corner bl"></span>
+                <span class="corner br"></span>
+              </div>
+
+              <!-- Real-time Directional HUD -->
+              <div id="qr-hud-pill" class="qr-hud-pill" role="status" aria-live="polite">
+                Tap “Turn On Camera” or say “Turn on camera to scan any UPI”
+              </div>
+
+              <!-- Interactive Virtual QR Box (shown in Practice Simulation Mode) -->
+              <div id="virtual-qr-box" class="virtual-qr hidden" aria-label="Simulated UPI QR code">
+                <div class="virtual-qr-grid" aria-hidden="true"></div>
+                <span>UPI QR</span>
+              </div>
+            </div>
+
+            <div class="scanner-btn-row">
+              <button type="button" id="btn-start-camera" class="btn btn-primary btn-full">
+                Turn On Camera
+              </button>
+              <button type="button" id="btn-stop-camera" class="btn btn-ghost hidden">
+                Stop Camera
+              </button>
+            </div>
+
+            <!-- Eyes-Free Gesture Practice Mode (NO visual arrows needed!) -->
+            <div class="practice-qr-panel">
+              <div class="section-head">
+                <h3>Eyes-Free Gesture Practice</h3>
+                <button type="button" id="btn-toggle-qr-sim" class="mini-pill">Start Eyes-Free Practice</button>
+              </div>
+              <p class="muted-copy">
+                No printed QR code nearby? Use eyes-free gestures directly on the camera surface—listen to the stereo sonar pitch and spoken directions to center the QR without looking.
+              </p>
+              <div id="qr-gesture-legend" class="gesture-legend hidden" role="note">
+                <div class="gesture-pill-item"><strong>Swipe / Drag anywhere</strong><span>Follow voice direction</span></div>
+                <div class="gesture-pill-item"><strong>Double-tap anywhere</strong><span>Move camera closer</span></div>
+                <div class="gesture-pill-item"><strong>Long-press anywhere</strong><span>Assisted Auto-Align</span></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================= TAB 4: HISTORY ================= -->
+        <section id="tab-history" class="tab-panel hidden" aria-label="Transaction History">
+          <div class="last-txn-hero" id="last-txn-hero">
+            <div class="section-head">
+              <h2>Last Transaction Details</h2>
+              <button type="button" id="btn-read-last-txn" class="mini-pill">Hear Details</button>
+            </div>
+            <div id="last-txn-content" class="last-txn-body">Loading latest transaction…</div>
+          </div>
+
+          <div class="section-block">
+            <div class="section-head">
+              <h2>All Recent Transactions</h2>
+              <span class="section-hint">Tap any item for full receipt</span>
+            </div>
+            <div id="history-list" class="txn-list"></div>
+          </div>
+        </section>
+
+        <!-- ================= TAB 5: SETTINGS & ACCESSIBILITY ================= -->
+        <section id="tab-settings" class="tab-panel hidden" aria-label="Settings and Accessibility">
+          <div class="settings-card">
+            <h2>Custom PIN Security</h2>
+            <p class="muted-copy">Set any 4-digit PIN you prefer. Stored strictly as a bcrypt hash.</p>
+            <form id="settings-pin-form" class="settings-pin-row">
+              <label for="settings-new-pin" class="sr-only">New 4 to 6 digit PIN</label>
+              <input
+                type="password"
+                id="settings-new-pin"
+                class="field-input-sm"
+                placeholder="Enter new 4-digit PIN"
+                inputmode="numeric"
+                maxlength="6"
+                pattern="\d{4,6}"
+                required
+              />
+              <button type="submit" class="btn btn-primary btn-sm">Save Custom PIN</button>
+            </form>
+          </div>
+
+          <div class="settings-card">
+            <h2>Voice &amp; Display Accessibility</h2>
+            <div class="setting-row">
+              <span>Voice Language</span>
+              <select id="select-language" class="field-select-sm" aria-label="Voice language">
+                <option value="en-IN">English (India)</option>
+                <option value="hi-IN">Hindi / Hinglish</option>
+                <option value="kn-IN">Kannada / Kanglish</option>
+              </select>
+            </div>
+            <div class="setting-row">
+              <span>Speech Speed (<strong id="speech-rate-label">1.0x</strong>)</span>
+              <div class="rate-btns">
+                <button type="button" id="btn-slower" class="mini-pill">Slower</button>
+                <button type="button" id="btn-faster" class="mini-pill">Faster</button>
+              </div>
+            </div>
+            <div class="setting-row">
+              <span>High-Contrast Flat Mode</span>
+              <button type="button" id="btn-high-contrast" class="mini-pill" aria-pressed="false">Off</button>
+            </div>
+            <div class="setting-row">
+              <span>Large Text Mode</span>
+              <button type="button" id="btn-large-text" class="mini-pill" aria-pressed="false">Off</button>
+            </div>
+            <div id="capability-summary" class="capability-pills"></div>
+          </div>
+
+          <div class="settings-card">
+            <h2>Install as Mobile App</h2>
+            <p class="muted-copy">
+              Send your SightPay HTTPS link to any Android or iPhone, open it in Chrome or Safari, and install SightPay directly onto the home screen.
+            </p>
+            <div class="settings-btn-stack">
+              <button type="button" id="btn-settings-install-app" class="btn btn-emerald btn-full">
+                Install SightPay on This Phone
+              </button>
+              <button type="button" id="btn-copy-app-link" class="btn btn-ghost btn-full">
+                Copy / Share App Link
+              </button>
+            </div>
+          </div>
+
+          <div class="settings-card">
+            <h2>Safety &amp; Demo Tools</h2>
+            <div class="settings-btn-stack">
+              <button type="button" id="btn-help-me" class="btn btn-danger btn-full">
+                Trigger “Help Me” Simulated Safety Alert
+              </button>
+              <button type="button" id="btn-reset-demo-unlocked" class="btn btn-ghost btn-full">
+                Reset Fictional Demo Data
+              </button>
+            </div>
+            <div class="section-head" style="margin-top: 1rem;">
+              <h3>Simulated Alerts Log</h3>
+            </div>
+            <div id="alerts-list" class="contact-card-list"></div>
+          </div>
+        </section>
+      </main>
+
+      <!-- BOTTOM NAVIGATION BAR WITH CENTER FLOATING VOICE ORB -->
+      <nav class="bottom-nav" aria-label="Primary banking navigation">
+        <button type="button" class="nav-item active" data-tab="home" aria-current="page">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+          <span>Home</span>
+        </button>
+
+        <button type="button" class="nav-item" data-tab="pay">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+          <span>Pay</span>
+        </button>
+
+        <!-- HUGE CENTER VOICE ASSISTANT ORB -->
+        <button
+          type="button"
+          id="btn-tap-to-speak"
+          class="voice-orb-btn"
+          aria-pressed="false"
+          aria-label="Activate SightPay Voice Assistant"
+        >
+          <span class="orb-pulse" aria-hidden="true"></span>
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/>
+            <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+            <line x1="12" y1="19" x2="12" y2="22"/>
+          </svg>
+        </button>
+
+        <button type="button" class="nav-item" data-tab="scan">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><rect x="8" y="8" width="8" height="8"/></svg>
+          <span>Scan QR</span>
+        </button>
+
+        <button type="button" class="nav-item" data-tab="history">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          <span>History</span>
+        </button>
+
+        <button type="button" class="nav-item" data-tab="settings">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span>More</span>
+        </button>
+      </nav>
+    </div>
+  </div>
+
+  <!-- TRANSACTION RECEIPT MODAL (Opened when clicking Incoming Money Notification or any History item) -->
+  <div id="receipt-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="receipt-title">
+    <div class="modal-sheet">
+      <div class="receipt-check" id="receipt-badge" aria-hidden="true">✓</div>
+      <h2 id="receipt-title" class="receipt-heading">Payment Receipt</h2>
+      <div id="receipt-amount" class="receipt-amount">+₹750</div>
+      <div id="receipt-details" class="receipt-grid"></div>
+      <div class="modal-actions">
+        <button type="button" id="btn-receipt-speak" class="btn btn-primary btn-full">Read Receipt Aloud</button>
+        <button type="button" id="btn-receipt-close" class="btn btn-ghost btn-full">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Vanilla JS Modules -->
+  <script src="/js/api.js?v=7"></script>
+  <script src="/js/feedback.js?v=7"></script>
+  <script src="/js/voice.js?v=7"></script>
+  <script src="/js/intent.js?v=7"></script>
+  <script src="/js/gestures.js?v=7"></script>
+  <script src="/js/keypad.js?v=7"></script>
+  <script src="/js/qrscanner.js?v=7"></script>
+  <script src="/js/pwa.js?v=7"></script>
+  <script src="/js/app.js?v=7"></script>
+</body>
+</html>

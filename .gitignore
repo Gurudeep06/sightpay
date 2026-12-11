@@ -1,0 +1,11 @@
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+
+# Local secrets, sqlite demo data & downloaded tunnel binary
+.env
+data/
+scripts/cloudflared.exe

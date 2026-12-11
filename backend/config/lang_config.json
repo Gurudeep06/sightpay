@@ -1,0 +1,567 @@
+{
+  "version": "3.0",
+  "supported_languages": [
+    { "code": "en-IN", "short": "en", "label": "English (India)" },
+    { "code": "hi-IN", "short": "hi", "label": "Hindi / Hinglish" },
+    { "code": "kn-IN", "short": "kn", "label": "Kannada / Kanglish" }
+  ],
+  "intents": {
+    "help_me": {
+      "priority": 100,
+      "phrases": [
+        "help me",
+        "i need help",
+        "emergency",
+        "call trusted contact",
+        "alert trusted contact",
+        "unsafe",
+        "danger",
+        "बचाओ",
+        "मदद करो",
+        "मेरी मदद करो",
+        "मुझे मदद चाहिए",
+        "bachao",
+        "madad karo",
+        "meri madad karo",
+        "ಸಹಾಯ ಮಾಡಿ",
+        "ನನಗೆ ಸಹಾಯ ಬೇಕು",
+        "ನನ್ನನ್ನು ಕಾಪಾಡಿ",
+        "sahaya madi",
+        "nanage sahaya beku"
+      ]
+    },
+    "confirm_yes": {
+      "priority": 96,
+      "phrases": [
+        "yes",
+        "yes confirm",
+        "yes send",
+        "yes pay",
+        "confirm",
+        "confirm transfer",
+        "confirm payment",
+        "yeah",
+        "yep",
+        "proceed",
+        "go ahead",
+        "do it",
+        "ok send",
+        "okay send",
+        "agreed",
+        "i agree",
+        "हाँ",
+        "हां",
+        "जी हाँ",
+        "haan",
+        "han",
+        "ji haan",
+        "ಹೌದು",
+        "ಖಚಿತ",
+        "haudu",
+        "howdu"
+      ]
+    },
+    "confirm_no": {
+      "priority": 96,
+      "phrases": [
+        "no",
+        "cancel",
+        "cancel transfer",
+        "cancel payment",
+        "stop",
+        "abort",
+        "nope",
+        "do not",
+        "don't",
+        "never mind",
+        "नहीं",
+        "रद्द करो",
+        "nahi",
+        "nahin",
+        "radd karo",
+        "ಬೇಡ",
+        "ಇಲ್ಲ",
+        "ರದ್ದು ಮಾಡಿ",
+        "beda",
+        "illa",
+        "raddu madi"
+      ]
+    },
+    "set_language_en": {
+      "priority": 95,
+      "phrases": [
+        "change language to english",
+        "switch language to english",
+        "switch to english",
+        "set language to english",
+        "speak english",
+        "english language",
+        "use english",
+        "english",
+        "अंग्रेजी",
+        "इंग्लिश",
+        "ಇಂಗ್ಲಿಷ್"
+      ]
+    },
+    "set_language_hi": {
+      "priority": 95,
+      "phrases": [
+        "change language to hindi",
+        "switch language to hindi",
+        "switch to hindi",
+        "set language to hindi",
+        "speak hindi",
+        "hindi language",
+        "use hindi",
+        "hindi",
+        "हिंदी",
+        "हिन्दी",
+        "हिंदी भाषा",
+        "hindi mein bolo",
+        "ಹಿಂದಿ"
+      ]
+    },
+    "set_language_kn": {
+      "priority": 95,
+      "phrases": [
+        "change language to kannada",
+        "switch language to kannada",
+        "switch to kannada",
+        "set language to kannada",
+        "speak kannada",
+        "kannada language",
+        "use kannada",
+        "kannada",
+        "कन्नड़",
+        "कन्नड",
+        "ಕನ್ನಡ",
+        "ಕನ್ನಡ ಭಾಷೆ",
+        "kannada heli"
+      ]
+    },
+    "change_language": {
+      "priority": 92,
+      "phrases": [
+        "change language",
+        "switch language",
+        "change voice language",
+        "select language",
+        "language settings",
+        "language",
+        "भाषा बदलो",
+        "bhasha badlo",
+        "ಭಾಷೆ ಬದಲಿಸಿ",
+        "bhashe badalisi"
+      ]
+    },
+    "toggle_high_contrast": {
+      "priority": 93,
+      "phrases": [
+        "high contrast",
+        "turn on high contrast",
+        "turn off high contrast",
+        "enable high contrast",
+        "disable high contrast",
+        "toggle high contrast",
+        "high contrast mode"
+      ]
+    },
+    "toggle_large_text": {
+      "priority": 93,
+      "phrases": [
+        "large text",
+        "turn on large text",
+        "turn off large text",
+        "enable large text",
+        "disable large text",
+        "toggle large text",
+        "large text mode",
+        "bigger text",
+        "increase text size"
+      ]
+    },
+    "change_pin": {
+      "priority": 93,
+      "phrases": [
+        "change pin",
+        "change my pin",
+        "set custom pin",
+        "set new pin",
+        "update pin",
+        "पिन बदलो",
+        "ಪಿನ್ ಬದಲಿಸಿ"
+      ]
+    },
+    "nav_home": {
+      "priority": 91,
+      "phrases": [
+        "go to home screen",
+        "go to the home screen",
+        "go to home",
+        "go home",
+        "home screen",
+        "home tab",
+        "open home",
+        "back to home",
+        "main screen",
+        "dashboard",
+        "होम स्क्रीन",
+        "होम पर जाओ",
+        "home jao",
+        "ಹೋಮ್ ಸ್ಕ್ರೀನ್",
+        "ಮುಖ್ಯ ಪುಟ"
+      ]
+    },
+    "nav_settings": {
+      "priority": 91,
+      "phrases": [
+        "more options",
+        "go to more options",
+        "move to more options",
+        "open more options",
+        "open more",
+        "go to more",
+        "more tab",
+        "more",
+        "open settings",
+        "go to settings",
+        "move to settings",
+        "settings",
+        "accessibility settings",
+        "सेटिंग्स",
+        "और विकल्प",
+        "ಸೆಟ್ಟಿಂಗ್ಸ್",
+        "ಹೆಚ್ಚಿನ ಆಯ್ಕೆಗಳು"
+      ]
+    },
+    "nav_pay": {
+      "priority": 90,
+      "phrases": [
+        "go to pay",
+        "open pay",
+        "pay tab",
+        "pay screen",
+        "upi screen",
+        "open upi",
+        "saved contacts",
+        "show contacts"
+      ]
+    },
+    "start_qr_practice": {
+      "priority": 95,
+      "phrases": [
+        "start practice qr",
+        "practice qr",
+        "practice mode",
+        "eyes free practice",
+        "demo qr",
+        "fake qr"
+      ]
+    },
+    "scan_qr": {
+      "priority": 94,
+      "phrases": [
+        "turn on camera to scan any upi",
+        "turn on camera to scan upi",
+        "turn on camera to scan qr",
+        "turn on camera",
+        "open camera",
+        "switch to camera",
+        "go to scan",
+        "scan tab",
+        "scan any upi",
+        "scan upi",
+        "scan qr",
+        "scan qr code",
+        "qr scanner",
+        "spot the qr",
+        "camera",
+        "कैमरा चालू करो",
+        "क्यूआर स्कैन",
+        "स्कैन करो",
+        "camera on karo",
+        "qr scan karo",
+        "ಕ್ಯಾಮೆರಾ ಆನ್ ಮಾಡಿ",
+        "ಕ್ಯೂಆರ್ ಸ್ಕ್ಯಾನ್"
+      ]
+    },
+    "pay_electricity_bill": {
+      "priority": 92,
+      "phrases": [
+        "pay electricity bill",
+        "electricity bill",
+        "pay my electricity bill",
+        "pay power bill",
+        "power bill",
+        "light bill",
+        "bescom",
+        "msedcl",
+        "बिजली बिल",
+        "बिजली का बिल",
+        "बिजली बिल भरो",
+        "bijli bill",
+        "bijli ka bill",
+        "ವಿದ್ಯುತ್ ಬಿಲ್",
+        "ಕರೆಂಟ್ ಬಿಲ್",
+        "ವಿದ್ಯುತ್ ಬಿಲ್ ಕಟ್ಟು",
+        "vidyut bill",
+        "current bill"
+      ]
+    },
+    "receive_money_demo": {
+      "priority": 88,
+      "phrases": [
+        "simulate incoming money",
+        "receive money",
+        "test incoming payment",
+        "incoming money",
+        "test notification"
+      ]
+    },
+    "open_notifications": {
+      "priority": 89,
+      "phrases": [
+        "open notification",
+        "read notification",
+        "check notifications",
+        "show receipt",
+        "latest receipt"
+      ]
+    },
+    "send_money": {
+      "priority": 85,
+      "phrases": [
+        "pay money to a friend",
+        "pay money to",
+        "pay amount to",
+        "pay to",
+        "pay money",
+        "pay",
+        "send money to a friend",
+        "send money to",
+        "send money",
+        "send",
+        "transfer money",
+        "transfer",
+        "give money",
+        "पैसे भेजो",
+        "भेजो",
+        "भेजें",
+        "ट्रांसफर",
+        "paise bhejo",
+        "bhejo",
+        "bhej do",
+        "ಹಣ ಕಳುಹಿಸು",
+        "ಕಳುಹಿಸು",
+        "ಕಳಿಸು",
+        "ಕಳುಹಿಸಿ",
+        "hana kalisi",
+        "hana kaluhisu",
+        "kalisi",
+        "kaluhisu"
+      ]
+    },
+    "check_balance": {
+      "priority": 82,
+      "phrases": [
+        "check balance",
+        "check my balance",
+        "check the balance",
+        "my balance",
+        "account balance",
+        "balance",
+        "how much balance",
+        "how much money",
+        "how much is left",
+        "बैलेंस",
+        "बैलेंस बताओ",
+        "खाते में कितने पैसे",
+        "बाकी पैसे",
+        "balance batao",
+        "khata balance",
+        "kitne paise",
+        "ಬ್ಯಾಲೆನ್ಸ್",
+        "ಬ್ಯಾಲೆನ್ಸ್ ತಿಳಿಸಿ",
+        "ಖಾತೆ ಬ್ಯಾಲೆನ್ಸ್",
+        "ಹಣ ಎಷ್ಟಿದೆ",
+        "balance tilisi",
+        "hana eshtide"
+      ]
+    },
+    "history": {
+      "priority": 82,
+      "phrases": [
+        "history",
+        "go to history",
+        "open history",
+        "history tab",
+        "last transaction",
+        "my last transaction",
+        "recent history",
+        "recent transactions",
+        "transactions",
+        "transaction history",
+        "last transactions",
+        "statement",
+        "इतिहास",
+        "लेनदेन",
+        "पिछले लेनदेन",
+        "len den",
+        "itihas",
+        "ಇತಿಹಾಸ",
+        "ವಹಿವಾಟು",
+        "ಇತ್ತೀಚಿನ ವಹಿವಾಟು",
+        "vahivatu",
+        "itihasa"
+      ]
+    },
+    "speak_slower": {
+      "priority": 80,
+      "phrases": [
+        "speak slower",
+        "slower",
+        "slow down",
+        "talk slower",
+        "धीरे बोलो",
+        "धीमे बोलो",
+        "dheere bolo",
+        "dhire bolo",
+        "ನಿಧಾನವಾಗಿ ಹೇಳಿ",
+        "ನಿಧಾನವಾಗಿ ಮಾತಾಡಿ",
+        "nidhanavagi heli",
+        "nidhana"
+      ]
+    },
+    "speak_faster": {
+      "priority": 80,
+      "phrases": [
+        "speak faster",
+        "faster",
+        "speed up",
+        "talk faster",
+        "तेज बोलो",
+        "तेज़ बोलो",
+        "जल्दी बोलो",
+        "tez bolo",
+        "jaldi bolo",
+        "ವೇಗವಾಗಿ ಹೇಳಿ",
+        "ಬೇಗ ಹೇಳಿ",
+        "vegavagi heli",
+        "bega heli"
+      ]
+    },
+    "repeat": {
+      "priority": 80,
+      "phrases": [
+        "repeat that",
+        "repeat",
+        "say that again",
+        "say again",
+        "pardon",
+        "फिर से बोलो",
+        "दोबारा बोलो",
+        "phir se bolo",
+        "dobara bolo",
+        "ಮತ್ತೆ ಹೇಳಿ",
+        "ಪುನಃ ಹೇಳಿ",
+        "matte heli"
+      ]
+    },
+    "lock": {
+      "priority": 80,
+      "phrases": [
+        "lock",
+        "lock app",
+        "lock account",
+        "sign out",
+        "log out",
+        "logout",
+        "लॉक",
+        "ऐप लॉक करो",
+        "बंद करो",
+        "lock karo",
+        "band karo",
+        "ಲಾಕ್",
+        "ಲಾಕ್ ಮಾಡಿ",
+        "ಮುಚ್ಚು",
+        "lock madi",
+        "muchu"
+      ]
+    },
+    "help": {
+      "priority": 50,
+      "phrases": [
+        "help",
+        "commands",
+        "list commands",
+        "what can i say",
+        "instructions",
+        "guide",
+        "कमांड बताओ",
+        "सुझाव",
+        "ಸೂಚನೆಗಳು",
+        "ಕಮಾಂಡ್ ಹೇಳಿ"
+      ]
+    }
+  },
+  "number_words": {
+    "zero": 0, "oh": 0, "shunya": 0, "शून्य": 0, "sonne": 0, "ಸೊನ್ನೆ": 0,
+    "one": 1, "ek": 1, "एक": 1, "ondu": 1, "ಒಂದು": 1,
+    "two": 2, "do": 2, "दो": 2, "eradu": 2, "ಎರಡು": 2,
+    "three": 3, "teen": 3, "तीन": 3, "mooru": 3, "muru": 3, "ಮೂರು": 3,
+    "four": 4, "char": 4, "chaar": 4, "चार": 4, "nalku": 4, "naalku": 4, "ನಾಲ್ಕು": 4,
+    "five": 5, "paanch": 5, "panch": 5, "पांच": 5, "पाँच": 5, "aidu": 5, "ಐದು": 5,
+    "six": 6, "chhe": 6, "che": 6, "छह": 6, "छः": 6, "aaru": 6, "aru": 6, "ಆರು": 6,
+    "seven": 7, "saat": 7, "sat": 7, "सात": 7, "elu": 7, "yelu": 7, "ಏಳು": 7,
+    "eight": 8, "aath": 8, "ath": 8, "आठ": 8, "entu": 8, "ಎಂಟು": 8,
+    "nine": 9, "nau": 9, "नौ": 9, "ombattu": 9, "ಒಂಬತ್ತು": 9,
+    "ten": 10, "das": 10, "दस": 10, "hattu": 10, "ಹತ್ತು": 10,
+    "eleven": 11, "gyarah": 11, "ग्यारह": 11, "hannondu": 11, "ಹನ್ನೊಂದು": 11,
+    "twelve": 12, "barah": 12, "बारह": 12, "hanneradu": 12, "ಹನ್ನೆರಡು": 12,
+    "thirteen": 13, "terah": 13, "तेरह": 13, "hadimooru": 13,
+    "fourteen": 14, "chaudah": 14, "चौदह": 14, "hadinalku": 14,
+    "fifteen": 15, "pandrah": 15, "पंद्रह": 15, "hadinaidu": 15, "ಹದಿನೈದು": 15,
+    "sixteen": 16, "solah": 16, "सोलह": 16,
+    "seventeen": 17, "satrah": 17, "सत्रह": 17,
+    "eighteen": 18, "atharah": 18, "अठारह": 18,
+    "nineteen": 19, "unnis": 19, "उन्नीस": 19,
+    "twenty": 20, "bees": 20, "बीस": 20, "ippattu": 20, "ಇಪ್ಪತ್ತು": 20,
+    "twentyfive": 25, "pachis": 25, "पच्चीस": 25, "ippataidu": 25,
+    "thirty": 30, "tees": 30, "तीस": 30, "moovattu": 30, "ಮೂವತ್ತು": 30,
+    "forty": 40, "chalis": 40, "चालीस": 40, "nalavattu": 40, "ನಲವತ್ತು": 40,
+    "fifty": 50, "pachas": 50, "पचास": 50, "aivattu": 50, "ಐವತ್ತು": 50,
+    "sixty": 60, "saath": 60, "साठ": 60, "aravattu": 60, "ಅರವತ್ತು": 60,
+    "seventy": 70, "sattar": 70, "सत्तर": 70, "eppattu": 70, "ಎಪ್ಪತ್ತು": 70,
+    "eighty": 80, "assi": 80, "अस्सी": 80, "embattu": 80, "ಎಂಬತ್ತು": 80,
+    "ninety": 90, "nabbe": 90, "नब्बे": 90, "tombattu": 90, "ತೊಂಬತ್ತು": 90
+  },
+  "scale_words": {
+    "hundred": 100,
+    "sau": 100,
+    "सौ": 100,
+    "nooru": 100,
+    "nuru": 100,
+    "ನೂರು": 100,
+    "thousand": 1000,
+    "hazaar": 1000,
+    "hazar": 1000,
+    "हजार": 1000,
+    "हज़ार": 1000,
+    "savira": 1000,
+    "saavira": 1000,
+    "ಸಾವಿರ": 1000,
+    "lakh": 100000,
+    "लाख": 100000,
+    "laksha": 100000,
+    "ಲಕ್ಷ": 100000
+  },
+  "recipient_prepositions": ["to", "for", "ko", "को", "ge", "ಗೆ"],
+  "stop_words": [
+    "send", "transfer", "pay", "money", "rupees", "rupee", "rs", "inr", "please",
+    "to", "for", "give", "amount", "of", "and", "a", "my", "friend", "someone", "contact", "upi",
+    "rupaye", "rupaiye", "paise", "bhejo", "bhej", "do", "ko", "karo",
+    "रुपये", "रुपए", "पैसे", "भेजो", "भेजें", "को", "कृपया",
+    "hana", "dundu", "kalisi", "kaluhisu", "ge", "roopayi", "rupayi",
+    "ರೂಪಾಯಿ", "ಹಣ", "ಕಳುಹಿಸು", "ಕಳಿಸು", "ಕಳುಹಿಸಿ", "ಗೆ", "ದಯವಿಟ್ಟು"
+  ]
+}
