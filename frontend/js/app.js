@@ -22,12 +22,17 @@
 
   const $ = (id) => document.getElementById(id);
 
+  const MAX_BIOMETRIC_FAILURES = 3;
+  const BIO_LIMIT_MSG = "Fingerprint sign-in failed three times. Enter your PIN to continue.";
+
   const state = {
     authenticated: false,
     user: null,
     demoUsers: [],
     biometricEnrolled: false,
     biometricAutoAttempted: false,
+    biometricFailedCount: 0,
+    biometricLimitReached: false,
     activeTab: "home",
     contacts: [],
     bills: [],
@@ -163,14 +168,18 @@
     return state.demoUsers.find((u) => u.username === uname) || null;
   }
 
-  function focusPinFallback() {
-    const pinBanner = $("pin-voice-banner");
-    if (pinBanner) {
-      pinBanner.focus();
+  function focusPinFallback(highlightKeypad = false) {
+    const keypad = $("private-keypad");
+    if (keypad) {
+      keypad.classList.toggle("pin-active-focus", Boolean(highlightKeypad));
+      if (highlightKeypad) {
+        keypad.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+      keypad.focus();
       return;
     }
-    const firstKey = document.querySelector("#private-keypad button[data-digit='1']");
-    if (firstKey) firstKey.focus();
+    const pinBanner = $("pin-voice-banner");
+    if (pinBanner) pinBanner.focus();
   }
 
   function setFingerprintButtonCopy(labelText, subText) {
@@ -180,32 +189,71 @@
     if (sub && subText) sub.textContent = subText;
   }
 
+  function switchDirectlyToPinAfterLimit() {
+    state.biometricLimitReached = true;
+    state.biometricFailedCount = MAX_BIOMETRIC_FAILURES;
+    if (Biometric && Biometric.cancelPendingPrompt) Biometric.cancelPendingPrompt();
+
+    refreshLockBiometricUI();
+    showLockFeedback(BIO_LIMIT_MSG, true);
+    Feedback.error();
+
+    const fullAnnouncement = `${BIO_LIMIT_MSG} Touch any number on the keypad to hear it, and hold to select.`;
+    const pinBannerText = $("pin-voice-text");
+    if (pinBannerText) pinBannerText.textContent = fullAnnouncement;
+
+    Voice.speak(fullAnnouncement, { updateStatusBar: false, assertive: true });
+    focusPinFallback(true);
+  }
+
   function refreshLockBiometricUI() {
+    const card = $("biometric-signin-card");
     const realBtn = $("btn-fingerprint-signin");
     const simBlock = $("biometric-sim-block");
+    const retryLink = $("btn-biometric-explicit-retry");
     const badge = $("biometric-mode-badge");
     const note = $("biometric-status-note");
+    const keypad = $("private-keypad");
     if (!realBtn || !simBlock || !badge || !note || !Biometric) return;
 
     badge.classList.remove("bio-ready", "bio-sim");
+    if (card) card.classList.toggle("bio-switched-pin", state.biometricLimitReached);
+    if (keypad && !state.biometricLimitReached) keypad.classList.remove("pin-active-focus");
 
     if (!Biometric.support.checked) {
       badge.textContent = "Checking device…";
       return;
     }
 
+    // After 3 failed attempts: stop biometric sign-in and switch directly to PIN!
+    // Never auto-restarts; only allows retry if user explicitly clicks "Try fingerprint sign-in again".
+    if (state.biometricLimitReached) {
+      realBtn.classList.add("hidden");
+      simBlock.classList.add("hidden");
+      if (retryLink) retryLink.classList.remove("hidden");
+      badge.textContent = "Switched to PIN";
+      note.textContent = BIO_LIMIT_MSG;
+      return;
+    }
+
+    if (retryLink) retryLink.classList.add("hidden");
+
     const selected = getSelectedDemoUserObj();
     const userLabel = selected ? selected.full_name : "this account";
     const isEnrolled = Boolean(selected && selected.biometric_enabled);
+    const left = Math.max(0, MAX_BIOMETRIC_FAILURES - state.biometricFailedCount);
 
     if (Biometric.support.platformAvailable) {
       simBlock.classList.add("hidden");
       if (isEnrolled) {
         realBtn.classList.remove("hidden");
-        badge.textContent = "Device Biometric Ready";
+        badge.textContent =
+          state.biometricFailedCount > 0
+            ? `${left} Attempt${left === 1 ? "" : "s"} Left`
+            : "Device Biometric Ready";
         badge.classList.add("bio-ready");
         setFingerprintButtonCopy(
-          "Sign in with fingerprint",
+          state.biometricFailedCount > 0 ? "Retry Sign in with fingerprint" : "Sign in with fingerprint",
           "Uses your device’s built-in fingerprint sensor"
         );
         note.textContent =
@@ -219,7 +267,10 @@
     } else {
       realBtn.classList.add("hidden");
       simBlock.classList.remove("hidden");
-      badge.textContent = "Prototype Simulation";
+      badge.textContent =
+        state.biometricFailedCount > 0
+          ? `Sim: ${left} Attempt${left === 1 ? "" : "s"} Left`
+          : "Prototype Simulation";
       badge.classList.add("bio-sim");
       note.textContent =
         "Automatic device fingerprint sign-in is unavailable on this browser or device. Enter your 4-digit PIN below, or try the clearly labeled Demo Simulation above (not real fingerprint verification).";
@@ -289,7 +340,12 @@
     }
   }
 
-  async function handleRealFingerprintSignIn({ isAutoLaunch = false } = {}) {
+  async function handleRealFingerprintSignIn({ isAutoLaunch = false, explicitRetry = false } = {}) {
+    if (state.biometricLimitReached && !explicitRetry) {
+      switchDirectlyToPinAfterLimit();
+      return;
+    }
+
     showLockFeedback("");
     const username = $("select-demo-user").value;
     const btn = $("btn-fingerprint-signin");
@@ -311,7 +367,10 @@
       Voice.speak(startMsg, { updateStatusBar: false, saveAsLast: false, assertive: true });
     }
 
-    const res = await Biometric.signInWithPlatformBiometric(username, { isAutoLaunch });
+    const res = await Biometric.signInWithPlatformBiometric(username, {
+      isAutoLaunch,
+      explicitRetry,
+    });
     if (btn) btn.disabled = false;
 
     if (res.code === "aborted_by_app") {
@@ -319,49 +378,109 @@
     }
 
     if (!res.ok) {
-      // Do NOT reopen automatically — let user choose Retry or PIN fallback!
+      // Count ONLY genuine failed authentications — NEVER cancellations or unavailable biometrics!
+      if (res.countsAsAttempt) {
+        state.biometricFailedCount =
+          typeof res.attemptsUsed === "number"
+            ? res.attemptsUsed
+            : state.biometricFailedCount + 1;
+
+        if (res.limitReached || state.biometricFailedCount >= MAX_BIOMETRIC_FAILURES) {
+          switchDirectlyToPinAfterLimit();
+          return;
+        }
+      }
+
+      refreshLockBiometricUI();
       setFingerprintButtonCopy(
         "Retry Sign in with fingerprint",
         "Tap to try your device fingerprint sensor again, or enter PIN below"
       );
       Feedback.error();
-      const msg = res.error || "Fingerprint sign-in failed. Please enter your 4-digit PIN below.";
+      const remaining = Math.max(0, MAX_BIOMETRIC_FAILURES - state.biometricFailedCount);
+      const msg = res.countsAsAttempt
+        ? `${res.error || "Fingerprint verification failed."} ${remaining} fingerprint attempt${remaining === 1 ? "" : "s"} remaining before switching to PIN.`
+        : res.error || "Fingerprint sign-in did not complete. Enter your 4-digit PIN below.";
       if (note) note.textContent = msg;
       showLockFeedback(msg, true);
       Voice.speak(msg, { updateStatusBar: false, assertive: true });
-      focusPinFallback();
+      focusPinFallback(false);
       return;
     }
 
+    state.biometricFailedCount = 0;
+    state.biometricLimitReached = false;
     if (res.data.safety) state.safety = res.data.safety;
     if (Gestures.enableMotionSensor) Gestures.enableMotionSensor();
     Feedback.success();
     await setUnlockedView(res.data.user, res.data.spoken_summary);
   }
 
-  async function handleSimulatedBiometricSignIn(outcome = "success") {
+  async function handleSimulatedBiometricSignIn(outcome = "success", { explicitRetry = false } = {}) {
+    if (state.biometricLimitReached && !explicitRetry) {
+      switchDirectlyToPinAfterLimit();
+      return;
+    }
+
     showLockFeedback("");
     const username = $("select-demo-user").value;
     const note = $("biometric-status-note");
     Feedback.keyPress();
 
-    const res = await Biometric.simulateBiometric(username, outcome);
+    const res = await Biometric.simulateBiometric(username, outcome, { explicitRetry });
     if (!res.ok) {
+      // Count ONLY failed attempts — NEVER cancellations!
+      if (res.countsAsAttempt) {
+        state.biometricFailedCount =
+          typeof res.attemptsUsed === "number"
+            ? res.attemptsUsed
+            : state.biometricFailedCount + 1;
+
+        if (res.limitReached || state.biometricFailedCount >= MAX_BIOMETRIC_FAILURES) {
+          switchDirectlyToPinAfterLimit();
+          return;
+        }
+      }
+
+      refreshLockBiometricUI();
       Feedback.error();
-      const msg =
-        res.error ||
-        "Simulated biometric check did not succeed. Please enter your 4-digit PIN below.";
+      const remaining = Math.max(0, MAX_BIOMETRIC_FAILURES - state.biometricFailedCount);
+      const msg = res.countsAsAttempt
+        ? `${res.error} ${remaining} simulated fingerprint attempt${remaining === 1 ? "" : "s"} remaining.`
+        : res.error || "Simulated biometric check did not succeed. Use your PIN below.";
       if (note) note.textContent = msg;
       showLockFeedback(msg, true);
       Voice.speak(msg, { updateStatusBar: false, assertive: true });
-      focusPinFallback();
+      focusPinFallback(false);
       return;
     }
 
+    state.biometricFailedCount = 0;
+    state.biometricLimitReached = false;
     if (res.data.safety) state.safety = res.data.safety;
     if (Gestures.enableMotionSensor) Gestures.enableMotionSensor();
     Feedback.success();
     await setUnlockedView(res.data.user, res.data.spoken_summary);
+  }
+
+  async function handleExplicitBiometricRetry() {
+    state.biometricFailedCount = 0;
+    state.biometricLimitReached = false;
+    showLockFeedback("");
+    refreshLockBiometricUI();
+
+    const selected = getSelectedDemoUserObj();
+    if (Biometric && Biometric.support.platformAvailable && selected && selected.biometric_enabled) {
+      await handleRealFingerprintSignIn({ isAutoLaunch: false, explicitRetry: true });
+    } else {
+      Voice.speak(
+        "Fingerprint demo simulation re-enabled. Choose an option above or continue entering your 4-digit PIN below.",
+        { updateStatusBar: false }
+      );
+      // Reset server-side simulation failure counter on explicit user choice
+      const username = $("select-demo-user").value;
+      API.biometricAuthOptions(username, true).catch(() => {});
+    }
   }
 
   async function handleEnrollFingerprint() {
@@ -410,6 +529,8 @@
     state.authenticated = false;
     state.user = null;
     state.dialogMode = "idle";
+    state.biometricFailedCount = 0;
+    state.biometricLimitReached = false;
 
     $("view-unlocked").classList.add("hidden");
     $("view-locked").classList.remove("hidden");
@@ -1492,6 +1613,9 @@
     const fpSignInBtn = $("btn-fingerprint-signin");
     if (fpSignInBtn) fpSignInBtn.addEventListener("click", () => handleRealFingerprintSignIn({ isAutoLaunch: false }));
 
+    const fpExplicitRetryBtn = $("btn-biometric-explicit-retry");
+    if (fpExplicitRetryBtn) fpExplicitRetryBtn.addEventListener("click", handleExplicitBiometricRetry);
+
     const fpSimBtn = $("btn-fingerprint-sim");
     if (fpSimBtn) fpSimBtn.addEventListener("click", () => handleSimulatedBiometricSignIn("success"));
 
@@ -1512,6 +1636,8 @@
 
     $("select-demo-user").addEventListener("change", () => {
       if (Biometric && Biometric.cancelPendingPrompt) Biometric.cancelPendingPrompt();
+      state.biometricFailedCount = 0;
+      state.biometricLimitReached = false;
       Keypad.clear(true);
       showLockFeedback("");
       refreshLockBiometricUI();

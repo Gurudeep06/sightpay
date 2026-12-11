@@ -124,6 +124,15 @@
         <p id="biometric-status-note" class="bio-note" role="status" aria-live="polite">
           Checking device fingerprint support… Your 4-digit PIN keypad below is ready anytime.
         </p>
+
+        <!-- Shown ONLY after 3 failed attempts switch directly to PIN, so user can explicitly choose to retry later -->
+        <button
+          type="button"
+          id="btn-biometric-explicit-retry"
+          class="text-link-btn bio-retry-link hidden"
+        >
+          Try fingerprint sign-in again
+        </button>
       </section>
 
       <!-- Account selector -->
@@ -173,7 +182,7 @@
       <p id="lock-success" class="inline-alert success hidden" role="status" aria-live="polite"></p>
 
       <!-- Touch-to-Announce & Long-Press-to-Select Numeric Keypad -->
-      <div id="private-keypad" class="tactile-keypad" role="group" aria-label="Accessible PIN keypad">
+      <div id="private-keypad" class="tactile-keypad" role="group" tabindex="-1" aria-label="Accessible PIN keypad. Touch any number to hear it, and hold to select.">
         <button type="button" class="num-key" data-digit="1" aria-label="Number 1. Touch to hear, long press to select">
           <span class="num-val">1</span>
           <span class="num-hold-ring" aria-hidden="true"></span>
@@ -774,15 +783,15 @@
   </div>
 
   <!-- Vanilla JS Modules -->
-  <script src="/js/api.js?v=9"></script>
-  <script src="/js/feedback.js?v=9"></script>
-  <script src="/js/voice.js?v=9"></script>
-  <script src="/js/intent.js?v=9"></script>
-  <script src="/js/gestures.js?v=9"></script>
-  <script src="/js/keypad.js?v=9"></script>
-  <script src="/js/biometric.js?v=9"></script>
-  <script src="/js/qrscanner.js?v=9"></script>
-  <script src="/js/pwa.js?v=9"></script>
-  <script src="/js/app.js?v=9"></script>
+  <script src="/js/api.js?v=10"></script>
+  <script src="/js/feedback.js?v=10"></script>
+  <script src="/js/voice.js?v=10"></script>
+  <script src="/js/intent.js?v=10"></script>
+  <script src="/js/gestures.js?v=10"></script>
+  <script src="/js/keypad.js?v=10"></script>
+  <script src="/js/biometric.js?v=10"></script>
+  <script src="/js/qrscanner.js?v=10"></script>
+  <script src="/js/pwa.js?v=10"></script>
+  <script src="/js/app.js?v=10"></script>
 </body>
 </html>

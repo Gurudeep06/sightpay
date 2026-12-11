@@ -17,10 +17,38 @@ from backend.routes.auth_routes import _safety_config_payload
 
 biometric_bp = Blueprint("biometric", __name__)
 
+MAX_BIOMETRIC_FAILURES = 3
+LIMIT_REACHED_MESSAGE = "Fingerprint sign-in failed three times. Enter your PIN to continue."
+
 
 def _get_rp_id() -> str:
     host = (request.host or "localhost").split(":")[0].strip().lower()
     return host or "localhost"
+
+
+def _get_bio_failures(username: str) -> int:
+    counts = session.get("biometric_failures") or {}
+    return int(counts.get(username, 0) or 0)
+
+
+def _set_bio_failures(username: str, count: int) -> None:
+    counts = dict(session.get("biometric_failures") or {})
+    counts[username] = max(0, int(count))
+    session["biometric_failures"] = counts
+
+
+def _record_bio_failure(username: str) -> tuple[int, int, bool]:
+    used = _get_bio_failures(username) + 1
+    _set_bio_failures(username, used)
+    remaining = max(0, MAX_BIOMETRIC_FAILURES - used)
+    limit_reached = used >= MAX_BIOMETRIC_FAILURES
+    return used, remaining, limit_reached
+
+
+def _clear_bio_failures(username: str) -> None:
+    counts = dict(session.get("biometric_failures") or {})
+    counts.pop(username, None)
+    session["biometric_failures"] = counts
 
 
 @biometric_bp.route("/biometric/status", methods=["GET"])
@@ -93,7 +121,25 @@ def disable_biometric():
 @biometric_bp.route("/biometric/auth/options", methods=["POST"])
 def auth_options():
     payload = request.get_json(silent=True) or {}
-    username = payload.get("username", "")
+    username = (payload.get("username") or "").strip()
+    explicit_retry = bool(payload.get("explicit_retry", False))
+
+    if explicit_retry and username:
+        _clear_bio_failures(username)
+
+    if username and _get_bio_failures(username) >= MAX_BIOMETRIC_FAILURES:
+        return (
+            jsonify(
+                {
+                    "error": LIMIT_REACHED_MESSAGE,
+                    "code": "biometric_retry_limit_reached",
+                    "biometric_attempts_used": MAX_BIOMETRIC_FAILURES,
+                    "biometric_attempts_remaining": 0,
+                    "biometric_limit_reached": True,
+                }
+            ),
+            429,
+        )
 
     bio_service = current_app.extensions["biometric_service"]
     ok, result, status = bio_service.begin_authentication(
@@ -101,11 +147,28 @@ def auth_options():
         rp_id=_get_rp_id(),
     )
     if not ok:
+        # Unavailable / not-enrolled does NOT count as a failed fingerprint attempt
+        result["biometric_attempts_used"] = _get_bio_failures(username)
+        result["biometric_attempts_remaining"] = max(
+            0, MAX_BIOMETRIC_FAILURES - _get_bio_failures(username)
+        )
+        result["biometric_limit_reached"] = False
         return jsonify(result), status
 
     session["webauthn_auth_challenge"] = result["challenge"]
-    session["webauthn_auth_username"] = username.strip()
-    return jsonify({"options": result["options"]}), 200
+    session["webauthn_auth_username"] = username
+    return (
+        jsonify(
+            {
+                "options": result["options"],
+                "biometric_attempts_used": _get_bio_failures(username),
+                "biometric_attempts_remaining": max(
+                    0, MAX_BIOMETRIC_FAILURES - _get_bio_failures(username)
+                ),
+            }
+        ),
+        200,
+    )
 
 
 @biometric_bp.route("/biometric/auth/verify", methods=["POST"])
@@ -114,6 +177,20 @@ def auth_verify():
     expected_username = session.pop("webauthn_auth_username", None)
     payload = request.get_json(silent=True) or {}
     username = (payload.get("username") or expected_username or "").strip()
+
+    if username and _get_bio_failures(username) >= MAX_BIOMETRIC_FAILURES:
+        return (
+            jsonify(
+                {
+                    "error": LIMIT_REACHED_MESSAGE,
+                    "code": "biometric_retry_limit_reached",
+                    "biometric_attempts_used": MAX_BIOMETRIC_FAILURES,
+                    "biometric_attempts_remaining": 0,
+                    "biometric_limit_reached": True,
+                }
+            ),
+            429,
+        )
 
     bio_service = current_app.extensions["biometric_service"]
     ok, result, status = bio_service.finish_authentication(
@@ -127,6 +204,15 @@ def auth_verify():
         ip_address=request.remote_addr,
     )
     if not ok:
+        # Count authentication verification failure (do NOT count account lockout separately)
+        if status != 423 and username:
+            used, remaining, limit_reached = _record_bio_failure(username)
+            result["biometric_attempts_used"] = used
+            result["biometric_attempts_remaining"] = remaining
+            result["biometric_limit_reached"] = limit_reached
+            if limit_reached:
+                result["code"] = "biometric_retry_limit_reached"
+                result["error"] = LIMIT_REACHED_MESSAGE
         return jsonify(result), status
 
     session.clear()
@@ -155,10 +241,30 @@ def simulate_biometric():
     """
     Prototype-only fallback simulation when the device/browser does not support
     a real platform biometric authenticator. Clearly labeled; NOT real fingerprint verification.
+    Enforces the same 3-failed-attempt limit (cancellations do NOT count).
     """
     payload = request.get_json(silent=True) or {}
-    username = payload.get("username", "")
-    outcome = payload.get("outcome", "success")
+    username = (payload.get("username") or "").strip()
+    outcome = (payload.get("outcome") or "success").strip().lower()
+    explicit_retry = bool(payload.get("explicit_retry", False))
+
+    if explicit_retry and username:
+        _clear_bio_failures(username)
+
+    if username and outcome != "cancelled" and _get_bio_failures(username) >= MAX_BIOMETRIC_FAILURES:
+        return (
+            jsonify(
+                {
+                    "error": LIMIT_REACHED_MESSAGE,
+                    "code": "biometric_retry_limit_reached",
+                    "biometric_attempts_used": MAX_BIOMETRIC_FAILURES,
+                    "biometric_attempts_remaining": 0,
+                    "biometric_limit_reached": True,
+                    "is_simulated": True,
+                }
+            ),
+            429,
+        )
 
     bio_service = current_app.extensions["biometric_service"]
     ok, result, status = bio_service.simulate_biometric_signin(
@@ -167,6 +273,20 @@ def simulate_biometric():
         ip_address=request.remote_addr,
     )
     if not ok:
+        if outcome == "failed" and status != 423 and username:
+            used, remaining, limit_reached = _record_bio_failure(username)
+            result["biometric_attempts_used"] = used
+            result["biometric_attempts_remaining"] = remaining
+            result["biometric_limit_reached"] = limit_reached
+            if limit_reached:
+                result["code"] = "biometric_retry_limit_reached"
+                result["error"] = LIMIT_REACHED_MESSAGE
+        else:
+            # User cancellation does NOT count as a failed attempt
+            used = _get_bio_failures(username)
+            result["biometric_attempts_used"] = used
+            result["biometric_attempts_remaining"] = max(0, MAX_BIOMETRIC_FAILURES - used)
+            result["biometric_limit_reached"] = used >= MAX_BIOMETRIC_FAILURES
         return jsonify(result), status
 
     session.clear()

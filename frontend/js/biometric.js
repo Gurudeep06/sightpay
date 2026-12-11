@@ -169,7 +169,10 @@ window.SightPayBiometric = (function () {
    * Supports `isAutoLaunch: true` to cleanly distinguish browser auto-prompt blocks
    * from user cancellation without ever looping.
    */
-  async function signInWithPlatformBiometric(username, { isAutoLaunch = false } = {}) {
+  async function signInWithPlatformBiometric(
+    username,
+    { isAutoLaunch = false, explicitRetry = false } = {}
+  ) {
     const API = window.SightPayAPI;
     if (inFlight) {
       return { ok: false, code: "in_flight", error: "Biometric prompt is already open." };
@@ -179,19 +182,24 @@ window.SightPayBiometric = (function () {
       return {
         ok: false,
         code: "unavailable",
+        countsAsAttempt: false,
         error:
           "Device fingerprint sign-in is unavailable on this browser or device. Please enter your 4-digit PIN below.",
       };
     }
 
     inFlight = true;
-    const optRes = await API.biometricAuthOptions(username);
+    const optRes = await API.biometricAuthOptions(username, explicitRetry);
     if (!optRes.ok) {
       inFlight = false;
       return {
         ok: false,
         status: optRes.status,
         code: optRes.data.code || "not_ready",
+        countsAsAttempt: false,
+        attemptsUsed: optRes.data.biometric_attempts_used,
+        attemptsRemaining: optRes.data.biometric_attempts_remaining,
+        limitReached: Boolean(optRes.data.biometric_limit_reached),
         error:
           optRes.data.error ||
           "Fingerprint sign-in is not available for this account. Please enter your 4-digit PIN below.",
@@ -239,6 +247,10 @@ window.SightPayBiometric = (function () {
           ok: false,
           status: verifyRes.status,
           code: verifyRes.data.code || "failed",
+          countsAsAttempt: verifyRes.status !== 423,
+          attemptsUsed: verifyRes.data.biometric_attempts_used,
+          attemptsRemaining: verifyRes.data.biometric_attempts_remaining,
+          limitReached: Boolean(verifyRes.data.biometric_limit_reached),
           error:
             verifyRes.data.error ||
             "Fingerprint verification failed. You can retry fingerprint sign-in or enter your 4-digit PIN below.",
@@ -253,7 +265,7 @@ window.SightPayBiometric = (function () {
       inFlight = false;
 
       if (wasAbortedByApp) {
-        return { ok: false, code: "aborted_by_app", error: "" };
+        return { ok: false, code: "aborted_by_app", countsAsAttempt: false, error: "" };
       }
 
       const name = (err && err.name) || "";
@@ -262,6 +274,7 @@ window.SightPayBiometric = (function () {
         return {
           ok: false,
           code: "auto_launch_blocked",
+          countsAsAttempt: false,
           error:
             "This browser cannot open the fingerprint prompt automatically without a tap. Tap 'Sign in with fingerprint' to start it, or enter your 4-digit PIN below.",
         };
@@ -271,6 +284,7 @@ window.SightPayBiometric = (function () {
         return {
           ok: false,
           code: "cancelled",
+          countsAsAttempt: false,
           error:
             "Fingerprint sign-in was cancelled. Tap 'Sign in with fingerprint' to retry, or enter your 4-digit PIN below.",
         };
@@ -279,6 +293,7 @@ window.SightPayBiometric = (function () {
       return {
         ok: false,
         code: "failed",
+        countsAsAttempt: true,
         error:
           "Device fingerprint verification failed. Tap 'Sign in with fingerprint' to retry, or enter your 4-digit PIN below.",
       };
@@ -288,13 +303,17 @@ window.SightPayBiometric = (function () {
   /**
    * Prototype-only simulation (explicitly labeled; NEVER presented as real fingerprint verification).
    */
-  async function simulateBiometric(username, outcome = "success") {
-    const res = await window.SightPayAPI.biometricSimulate(username, outcome);
+  async function simulateBiometric(username, outcome = "success", { explicitRetry = false } = {}) {
+    const res = await window.SightPayAPI.biometricSimulate(username, outcome, explicitRetry);
     if (!res.ok) {
       return {
         ok: false,
         status: res.status,
         code: res.data.code || outcome,
+        countsAsAttempt: outcome === "failed" && res.status !== 423,
+        attemptsUsed: res.data.biometric_attempts_used,
+        attemptsRemaining: res.data.biometric_attempts_remaining,
+        limitReached: Boolean(res.data.biometric_limit_reached),
         error: res.data.error || "Simulated biometric check did not succeed. Use your PIN below.",
       };
     }

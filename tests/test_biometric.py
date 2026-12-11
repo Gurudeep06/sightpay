@@ -269,4 +269,119 @@ def test_lock_screen_prominence_auto_prompt_and_no_fake_scanner(bio_client):
     assert "biometricAutoAttempted" in app_js
     assert "focusPinFallback" in app_js
     assert "Fingerprint sign-in has started" in app_js
+    assert "Fingerprint sign-in failed three times. Enter your PIN to continue." in app_js
+    assert "switchDirectlyToPinAfterLimit" in app_js
+    assert 'id="btn-biometric-explicit-retry"' in html
+    assert 'id="private-keypad" class="tactile-keypad" role="group" tabindex="-1"' in html
+
+
+def test_three_failed_webauthn_attempts_switch_to_pin_and_explicit_retry(bio_client):
+    """3 failed real WebAuthn assertions hit retry limit, switch to PIN, and allow PIN immediately."""
+    # Enroll asha_demo first
+    assert bio_client.post("/login", json={"username": "asha_demo", "pin": "1234"}).status_code == 200
+    reg_opts = bio_client.post("/biometric/register/options").get_json()["options"]
+    rp_id = reg_opts["rp"]["id"]
+    cred_id = b64url_encode(b"cred-3-limit")
+    assert (
+        bio_client.post(
+            "/biometric/register/verify",
+            json={
+                "credential_id": cred_id,
+                "client_data_json": b64url_encode(
+                    json.dumps(
+                        {"type": "webauthn.create", "challenge": reg_opts["challenge"], "origin": f"http://{rp_id}"}
+                    ).encode()
+                ),
+            },
+        ).status_code
+        == 200
+    )
+    assert bio_client.post("/logout").status_code == 200
+
+    # Fail 3 times (missing UV flag 0x01)
+    for expected_used in (1, 2, 3):
+        a_opts = bio_client.post("/biometric/auth/options", json={"username": "asha_demo"}).get_json()["options"]
+        fail_res = bio_client.post(
+            "/biometric/auth/verify",
+            json={
+                "username": "asha_demo",
+                "credential_id": cred_id,
+                "client_data_json": b64url_encode(
+                    json.dumps(
+                        {"type": "webauthn.get", "challenge": a_opts["challenge"], "origin": f"http://{a_opts['rpId']}"}
+                    ).encode()
+                ),
+                "authenticator_data": _make_auth_data(a_opts["rpId"], flags=0x01),
+                "signature": b64url_encode(b"sig-bytes-123456"),
+            },
+        )
+        data = fail_res.get_json()
+        assert fail_res.status_code == 401
+        assert data["biometric_attempts_used"] == expected_used
+        assert data["biometric_attempts_remaining"] == 3 - expected_used
+        if expected_used < 3:
+            assert data["biometric_limit_reached"] is False
+        else:
+            assert data["biometric_limit_reached"] is True
+            assert data["code"] == "biometric_retry_limit_reached"
+            assert data["error"] == "Fingerprint sign-in failed three times. Enter your PIN to continue."
+
+    # 4th attempt without explicit user retry is stopped cleanly (HTTP 429)
+    blocked = bio_client.post("/biometric/auth/options", json={"username": "asha_demo"})
+    assert blocked.status_code == 429
+    assert blocked.get_json()["error"] == "Fingerprint sign-in failed three times. Enter your PIN to continue."
+
+    # Immediate PIN entry succeeds without friction
+    assert bio_client.post("/login", json={"username": "asha_demo", "pin": "1234"}).status_code == 200
+    assert bio_client.post("/logout").status_code == 200
+
+    # Explicit retry after limit allows a fresh WebAuthn options call
+    # Trigger 3 simulated fails to reach limit again, then explicitly retry
+    for _ in range(3):
+        bio_client.post("/biometric/simulate", json={"username": "asha_demo", "outcome": "failed"})
+    assert bio_client.post("/biometric/auth/options", json={"username": "asha_demo"}).status_code == 429
+    retry_ok = bio_client.post(
+        "/biometric/auth/options", json={"username": "asha_demo", "explicit_retry": True}
+    )
+    assert retry_ok.status_code == 200
+    assert retry_ok.get_json()["biometric_attempts_used"] == 0
+
+
+def test_cancellations_and_unavailable_do_not_count_toward_three_attempt_limit(bio_client):
+    """User cancellations and unavailable/not-enrolled biometrics must NEVER count as failed attempts."""
+    # 5 unavailable / not-enrolled checks do NOT count
+    for _ in range(5):
+        r = bio_client.post("/biometric/auth/options", json={"username": "asha_demo"})
+        assert r.status_code == 404
+        assert r.get_json()["biometric_attempts_used"] == 0
+        assert r.get_json()["biometric_limit_reached"] is False
+
+    # 5 cancellations do NOT count
+    for _ in range(5):
+        c = bio_client.post("/biometric/simulate", json={"username": "asha_demo", "outcome": "cancelled"})
+        assert c.status_code == 400
+        assert c.get_json()["biometric_attempts_used"] == 0
+        assert c.get_json()["biometric_limit_reached"] is False
+
+    # Now 2 failed attempts + 1 cancel + 1 failed attempt -> hits exact limit on the 3rd failure!
+    f1 = bio_client.post("/biometric/simulate", json={"username": "asha_demo", "outcome": "failed"}).get_json()
+    assert f1["biometric_attempts_used"] == 1 and f1["biometric_limit_reached"] is False
+
+    f2 = bio_client.post("/biometric/simulate", json={"username": "asha_demo", "outcome": "failed"}).get_json()
+    assert f2["biometric_attempts_used"] == 2 and f2["biometric_limit_reached"] is False
+
+    c_mid = bio_client.post("/biometric/simulate", json={"username": "asha_demo", "outcome": "cancelled"}).get_json()
+    assert c_mid["biometric_attempts_used"] == 2 and c_mid["biometric_limit_reached"] is False
+
+    f3 = bio_client.post("/biometric/simulate", json={"username": "asha_demo", "outcome": "failed"}).get_json()
+    assert f3["biometric_attempts_used"] == 3
+    assert f3["biometric_attempts_remaining"] == 0
+    assert f3["biometric_limit_reached"] is True
+    assert f3["error"] == "Fingerprint sign-in failed three times. Enter your PIN to continue."
+
+    # 4th simulated attempt blocked until explicit retry; PIN works immediately
+    blocked = bio_client.post("/biometric/simulate", json={"username": "asha_demo", "outcome": "success"})
+    assert blocked.status_code == 429
+    assert bio_client.post("/login", json={"username": "asha_demo", "pin": "1234"}).status_code == 200
+
 

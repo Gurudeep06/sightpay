@@ -144,16 +144,19 @@ window.SightPayAPI = (function () {
     biometricDisable() {
       return request("/biometric/disable", { method: "POST" });
     },
-    biometricAuthOptions(username) {
-      return request("/biometric/auth/options", { method: "POST", body: { username } });
+    biometricAuthOptions(username, explicitRetry = false) {
+      return request("/biometric/auth/options", {
+        method: "POST",
+        body: { username, explicit_retry: Boolean(explicitRetry) },
+      });
     },
     biometricAuthVerify(payload) {
       return request("/biometric/auth/verify", { method: "POST", body: payload });
     },
-    biometricSimulate(username, outcome = "success") {
+    biometricSimulate(username, outcome = "success", explicitRetry = false) {
       return request("/biometric/simulate", {
         method: "POST",
-        body: { username, outcome },
+        body: { username, outcome, explicit_retry: Boolean(explicitRetry) },
       });
     },
   };
